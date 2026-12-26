@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chess Coach Studio v2.5.4</title>
+  <title>Chess Coach Studio v2.5.5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <style>
@@ -205,7 +205,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Chess Coach Studio</h1>
             <span id="versionBadge"
-              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300">v2.5.4</span>
+              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300">v2.5.5</span>
           </div>
           <p id="statusLine" class="text-xs sm:text-sm text-slate-300">Your turn (White) • Tap or drag a piece to move
           </p>
@@ -298,8 +298,8 @@
           <div class="flex items-center gap-2">
             <span class="text-sm font-bold uppercase tracking-wider text-slate-200">AI Coach Settings</span>
             <span id="apiKeyStatusPill"
-              class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Offline
-              Mode</span>
+              class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">AI Coach
+              Ready</span>
             <span id="maiaStatusPill"
               class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 border border-slate-600">Maia
               Idle</span>
@@ -308,49 +308,14 @@
         </button>
         <div id="aiSettingsBody" class="hidden px-4 pb-4 pt-1 border-t border-slate-700/70 space-y-3">
           <div>
-            <label for="apiBaseUrlInput" class="block text-xs font-semibold text-slate-300 mb-1">OpenAI-Compatible Base
-              URL</label>
-            <input id="apiBaseUrlInput" type="text" placeholder="https://api.groq.com/openai/v1" autocomplete="off"
-              class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-400" />
-          </div>
-          <div>
-            <label for="apiKeyInput" class="block text-xs font-semibold text-slate-300 mb-1">API Key (Groq or other
-              provider)</label>
-            <div class="flex gap-1.5">
-              <input id="apiKeyInput" type="password" placeholder="gsk_... or sk-..." autocomplete="off"
-                class="flex-1 min-w-0 text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-400" />
-              <button id="saveApiKeyBtn"
-                class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition">Save</button>
-              <button id="clearApiKeyBtn"
-                class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 transition">Clear</button>
-            </div>
-            <p class="text-[11px] text-slate-400 mt-1">Stored locally in your browser (<code>localStorage</code>) only.
-            </p>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label for="modelInput" class="block text-xs font-semibold text-slate-300 mb-1">LLM Model</label>
-              <input id="modelInput" list="modelSuggestions" type="text" placeholder="openai/gpt-oss-20b"
-                autocomplete="off"
-                class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-400" />
-              <datalist id="modelSuggestions">
-                <option value="openai/gpt-oss-20b"></option>
-                <option value="openai/gpt-oss-120b"></option>
-                <option value="llama-3.3-70b-versatile"></option>
-                <option value="llama-3.1-8b-instant"></option>
-                <option value="gpt-4o-mini"></option>
-              </datalist>
-            </div>
-            <div>
-              <label for="styleSelect" class="block text-xs font-semibold text-slate-300 mb-1">AI Playing Style</label>
-              <select id="styleSelect"
-                class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2 py-1.5 focus:outline-none focus:border-sky-400">
-                <option value="Balanced & Educational" selected>Balanced &amp; Educational</option>
-                <option value="Aggressive & Tactical">Aggressive &amp; Tactical</option>
-                <option value="Solid & Positional">Solid &amp; Positional</option>
-                <option value="Creative & Varied">Creative &amp; Varied</option>
-              </select>
-            </div>
+            <label for="styleSelect" class="block text-xs font-semibold text-slate-300 mb-1">AI Playing Style</label>
+            <select id="styleSelect"
+              class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2 py-1.5 focus:outline-none focus:border-sky-400">
+              <option value="Balanced & Educational" selected>Balanced &amp; Educational</option>
+              <option value="Aggressive & Tactical">Aggressive &amp; Tactical</option>
+              <option value="Solid & Positional">Solid &amp; Positional</option>
+              <option value="Creative & Varied">Creative &amp; Varied</option>
+            </select>
           </div>
           <!-- Voice TTS Settings -->
           <div class="pt-2 border-t border-slate-700/70 space-y-2.5">
@@ -376,13 +341,6 @@
                 </select>
               </div>
             </div>
-            <div>
-              <label for="groqTtsKeyInput" class="block text-xs font-semibold text-slate-300 mb-1">Groq TTS API Key
-                <span class="font-normal text-slate-400">(optional — uses main API key if blank)</span></label>
-              <input id="groqTtsKeyInput" type="password" placeholder="Optional override for Orpheus TTS"
-                autocomplete="off"
-                class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-400" />
-            </div>
             <div class="pt-2 border-t border-slate-700/70">
               <div class="flex items-center justify-between gap-2">
                 <label for="maiaFileInput" class="text-xs font-semibold text-slate-300">Load Maia Model File <span
@@ -404,8 +362,7 @@
             class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Ready</span>
         </div>
         <p id="coachText" class="text-sm leading-relaxed text-slate-100">
-          Live sparring is ready. Tap or drag any White piece to move. Add your Groq (or any OpenAI-compatible) API key
-          in AI Coach Settings above for dynamic Orpheus voice coaching and creative move variety!
+          Live sparring is ready. Tap or drag any White piece to move for real-time AI coaching and Orpheus voice feedback!
         </p>
       </div>
 
@@ -439,7 +396,7 @@
 
   <script>
     // App Version
-    const APP_VERSION = "v2.5.4";
+    const APP_VERSION = "v2.5.5";
 
     // Core chess constants
     const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -452,19 +409,14 @@
       bK: "\u265A", bQ: "\u265B", bR: "\u265C", bB: "\u265D", bN: "\u265E", bP: "\u265F"
     };
 
-    // Groq / OpenAI-Compatible AI Coach Settings (persisted in localStorage only)
-    const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
-    const DEFAULT_MODEL = "openai/gpt-oss-20b";
-    const GROQ_TTS_ENDPOINT = "https://api.groq.com/openai/v1/audio/speech";
+    // AI Coach Settings (persisted in localStorage; API keys are handled server-side)
+    const CHAT_API_ENDPOINT = "/api/chat";
+    const TTS_API_ENDPOINT = "/api/tts";
     const GROQ_TTS_MODEL = "canopylabs/orpheus-v1-english";
 
-    const STORAGE_KEY_BASE_URL = "chess_coach_openai_base_url";
-    const STORAGE_KEY_API = "chess_coach_openai_api_key";
-    const STORAGE_KEY_MODEL = "chess_coach_openai_model";
     const STORAGE_KEY_STYLE = "chess_coach_openai_style";
     const STORAGE_KEY_TTS_ENGINE = "chess_coach_tts_engine";
     const STORAGE_KEY_TTS_VOICE = "chess_coach_tts_voice";
-    const STORAGE_KEY_GROQ_TTS_KEY = "chess_coach_groq_tts_key";
     const STORAGE_KEY_MAIA_LEVEL = "chess_coach_maia_level";
 
     const MAIA_LEVELS = {
@@ -474,23 +426,21 @@
     };
 
     const AISettings = {
-      baseUrl: DEFAULT_BASE_URL,
-      apiKey: "",
-      model: DEFAULT_MODEL,
       style: "Balanced & Educational",
       ttsEngine: "orpheus",
       ttsVoice: "autumn",
-      groqTtsKey: "",
       maiaLevel: "skilled",
+      serviceStatus: "ready",
       load() {
         try {
-          this.baseUrl = (localStorage.getItem(STORAGE_KEY_BASE_URL) || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
-          this.apiKey = (localStorage.getItem(STORAGE_KEY_API) || "").trim();
-          this.model = (localStorage.getItem(STORAGE_KEY_MODEL) || DEFAULT_MODEL).trim();
+          // Clean up any legacy BYOK keys from prototype localStorage
+          localStorage.removeItem("chess_coach_openai_base_url");
+          localStorage.removeItem("chess_coach_openai_api_key");
+          localStorage.removeItem("chess_coach_openai_model");
+          localStorage.removeItem("chess_coach_groq_tts_key");
           this.style = localStorage.getItem(STORAGE_KEY_STYLE) || "Balanced & Educational";
           this.ttsEngine = localStorage.getItem(STORAGE_KEY_TTS_ENGINE) || "orpheus";
           this.ttsVoice = localStorage.getItem(STORAGE_KEY_TTS_VOICE) || "autumn";
-          this.groqTtsKey = (localStorage.getItem(STORAGE_KEY_GROQ_TTS_KEY) || "").trim();
           const savedLevel = localStorage.getItem(STORAGE_KEY_MAIA_LEVEL) || "skilled";
           this.maiaLevel = MAIA_LEVELS[savedLevel] ? savedLevel : "skilled";
         } catch (e) {
@@ -505,75 +455,40 @@
           // Ignore storage errors
         }
       },
-      saveConnection(baseUrl, apiKey) {
-        this.baseUrl = (baseUrl || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
-        this.apiKey = (apiKey || "").trim();
-        try {
-          localStorage.setItem(STORAGE_KEY_BASE_URL, this.baseUrl);
-          if (this.apiKey) localStorage.setItem(STORAGE_KEY_API, this.apiKey);
-          else localStorage.removeItem(STORAGE_KEY_API);
-        } catch (e) {
-          // Ignore storage errors
-        }
-        this.updateUI();
-      },
-      savePrefs(model, style) {
-        this.model = (model || DEFAULT_MODEL).trim();
+      savePrefs(style) {
         this.style = style || "Balanced & Educational";
         try {
-          localStorage.setItem(STORAGE_KEY_MODEL, this.model);
           localStorage.setItem(STORAGE_KEY_STYLE, this.style);
         } catch (e) {
           // Ignore storage errors
         }
       },
-      saveTtsPrefs(engine, voice, groqTtsKey) {
+      saveTtsPrefs(engine, voice) {
         this.ttsEngine = engine || "orpheus";
         this.ttsVoice = voice || "autumn";
-        this.groqTtsKey = (groqTtsKey || "").trim();
         try {
           localStorage.setItem(STORAGE_KEY_TTS_ENGINE, this.ttsEngine);
           localStorage.setItem(STORAGE_KEY_TTS_VOICE, this.ttsVoice);
-          if (this.groqTtsKey) localStorage.setItem(STORAGE_KEY_GROQ_TTS_KEY, this.groqTtsKey);
-          else localStorage.removeItem(STORAGE_KEY_GROQ_TTS_KEY);
         } catch (e) {
           // Ignore storage errors
         }
       },
-      getEffectiveTtsKey() {
-        return this.groqTtsKey || this.apiKey;
-      },
-      getProviderLabel() {
-        try {
-          const host = new URL(this.baseUrl).hostname.toLowerCase();
-          if (host.includes("groq.com")) return "Groq";
-          if (host.includes("openai.com")) return "OpenAI";
-          if (host.includes("openrouter.ai")) return "OpenRouter";
-          if (host.includes("together.xyz")) return "Together";
-          if (host === "localhost" || host === "127.0.0.1") return "Local AI";
-          return "AI";
-        } catch (e) {
-          return "AI";
-        }
+      setServiceStatus(status) {
+        this.serviceStatus = status || "ready";
+        this.updateUI();
       },
       updateUI() {
         const pill = document.getElementById("apiKeyStatusPill");
-        const baseInput = document.getElementById("apiBaseUrlInput");
-        const input = document.getElementById("apiKeyInput");
-        if (baseInput && document.activeElement !== baseInput) {
-          baseInput.value = this.baseUrl;
-        }
-        if (input && document.activeElement !== input) {
-          input.value = this.apiKey;
-        }
-        if (pill) {
-          if (this.apiKey) {
-            pill.textContent = `${this.getProviderLabel()} Active`;
-            pill.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
-          } else {
-            pill.textContent = "Offline Mode";
-            pill.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
-          }
+        if (!pill) return;
+        if (this.serviceStatus === "rate_limited") {
+          pill.textContent = "Coach Resting";
+          pill.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+        } else if (this.serviceStatus === "offline") {
+          pill.textContent = "Local Fallback";
+          pill.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+        } else {
+          pill.textContent = "AI Coach Ready";
+          pill.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
         }
       }
     };
@@ -853,18 +768,15 @@
           // Ignore stop errors
         }
       },
-      async fetchOrpheusWav(chunk, apiKey, voice, signal) {
-        const res = await fetch(GROQ_TTS_ENDPOINT, {
+      async fetchOrpheusWav(chunk, voice, signal) {
+        const res = await fetch(TTS_API_ENDPOINT, {
           method: "POST",
           headers: {
-            "Authorization": `Bearer ${apiKey}`,
             "Content-Type": "application/json"
           },
           signal,
           body: JSON.stringify({
-            model: GROQ_TTS_MODEL,
             voice: voice || "autumn",
-            response_format: "wav",
             input: chunk
           })
         });
@@ -873,6 +785,7 @@
           try {
             const errJson = await res.json();
             if (errJson?.error?.message) detail = errJson.error.message;
+            else if (errJson?.error) detail = errJson.error;
           } catch (e) { }
           throw new Error(detail);
         }
@@ -917,8 +830,7 @@
         const clean = this.cleanText(text);
         if (!clean) return;
 
-        const ttsKey = AISettings.getEffectiveTtsKey();
-        const useOrpheus = AISettings.ttsEngine === "orpheus" && !!ttsKey;
+        const useOrpheus = AISettings.ttsEngine === "orpheus";
 
         if (useOrpheus) {
           const chunks = this.chunkText(clean, 195);
@@ -929,7 +841,7 @@
           }
           try {
             // Wait for the FIRST speech response to come back, then play audio asynchronously
-            const firstBlob = await this.fetchOrpheusWav(chunks[0], ttsKey, AISettings.ttsVoice, controller.signal);
+            const firstBlob = await this.fetchOrpheusWav(chunks[0], AISettings.ttsVoice, controller.signal);
             if (seq !== this.requestSeq) return;
 
             if (isTest) {
@@ -942,7 +854,7 @@
                 await this.playBlob(firstBlob, seq);
                 for (let i = 1; i < chunks.length; i++) {
                   if (seq !== this.requestSeq) return;
-                  const wavBlob = await this.fetchOrpheusWav(chunks[i], ttsKey, AISettings.ttsVoice, controller.signal);
+                  const wavBlob = await this.fetchOrpheusWav(chunks[i], AISettings.ttsVoice, controller.signal);
                   if (seq !== this.requestSeq) return;
                   await this.playBlob(wavBlob, seq);
                 }
@@ -963,8 +875,6 @@
               setCoach(`Groq Orpheus failed (${err.message || "error"}). Falling back to browser TTS...`, "Fallback TTS", "amber", false);
             }
           }
-        } else if (isTest && AISettings.ttsEngine === "orpheus" && !ttsKey) {
-          setCoach("No Groq API key set — testing Chrome/browser TTS fallback.", "Browser TTS", "amber", false);
         }
 
         // Fallback TTS starts immediately without blocking the AI move on playback duration
@@ -1937,10 +1847,10 @@
         } else if (state.chess.in_draw()) {
           resultText = "Draw by the 50-move rule!";
         }
-        setCoach(resultText, badge, badgeColor, !AISettings.apiKey);
+        setCoach(resultText, badge, badgeColor, false);
         SoundFX.gameOver();
         render();
-        if (AISettings.apiKey && state.history.length > 0) {
+        if (state.history.length > 0) {
           runGameReview(resultText);
         }
         return true;
@@ -1951,10 +1861,10 @@
         state.gameOver = true;
         stopTimer();
         const resultText = "Draw by insufficient material!";
-        setCoach(resultText, "Draw", "amber", !AISettings.apiKey);
+        setCoach(resultText, "Draw", "amber", false);
         SoundFX.gameOver();
         render();
-        if (AISettings.apiKey && state.history.length > 0) {
+        if (state.history.length > 0) {
           runGameReview(resultText);
         }
         return true;
@@ -1972,10 +1882,10 @@
         badge = "Checkmate";
         badgeColor = "rose";
       }
-      setCoach(resultText, badge, badgeColor, !AISettings.apiKey);
+      setCoach(resultText, badge, badgeColor, false);
       SoundFX.gameOver();
       render();
-      if (AISettings.apiKey && state.history.length > 0) {
+      if (state.history.length > 0) {
         runGameReview(resultText);
       }
       return true;
@@ -2024,10 +1934,6 @@
 
     // Coaching-only (or short taunt) LLM prompt when Maia has already chosen the next move
     async function askAICoachForMaiaMove({ fen, historyStr, userSan, userAssessment, maiaAssessment, maiaResult, aiColor, commentMode = "coach" }) {
-      const baseUrl = (AISettings.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
-      const url = `${baseUrl}/chat/completions`;
-      const apiKey = AISettings.apiKey;
-      const model = AISettings.model || DEFAULT_MODEL;
       const style = AISettings.style;
 
       const altSummary = maiaResult.top
@@ -2099,14 +2005,12 @@
         `Respond with JSON only: {"coaching":"..."}`;
 
       const headers = { "Content-Type": "application/json" };
-      if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000);
 
       const makeRequest = (includeResponseFormat) => {
         const body = {
-          model,
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
@@ -2116,7 +2020,7 @@
         if (includeResponseFormat) {
           body.response_format = { type: "json_object" };
         }
-        return fetch(url, {
+        return fetch(CHAT_API_ENDPOINT, {
           method: "POST",
           headers,
           signal: controller.signal,
@@ -2133,6 +2037,11 @@
           }
         }
         clearTimeout(timeoutId);
+        if (res.status === 429) {
+          AISettings.setServiceStatus("rate_limited");
+        } else if (res.ok) {
+          AISettings.setServiceStatus("ready");
+        }
 
         if (!res.ok) {
           let detail = `HTTP ${res.status}`;
@@ -2155,12 +2064,8 @@
       }
     }
 
-    // Call OpenAI-compatible Chat Completions API (Fallback route when Maia is unavailable)
+    // Call server-side Chat Completions proxy (Fallback route when Maia is unavailable)
     async function askAICoachAndMove({ fen, historyStr, userSan, userEvalBefore, userEvalAfter, userBestSan, candidates, aiColor }) {
-      const baseUrl = (AISettings.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
-      const url = `${baseUrl}/chat/completions`;
-      const apiKey = AISettings.apiKey;
-      const model = AISettings.model || DEFAULT_MODEL;
       const style = AISettings.style;
 
       const candidateLines = candidates
@@ -2185,14 +2090,12 @@
       const headers = {
         "Content-Type": "application/json"
       };
-      if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000);
 
       const makeRequest = (includeResponseFormat) => {
         const body = {
-          model,
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
@@ -2202,7 +2105,7 @@
         if (includeResponseFormat) {
           body.response_format = { type: "json_object" };
         }
-        return fetch(url, {
+        return fetch(CHAT_API_ENDPOINT, {
           method: "POST",
           headers,
           signal: controller.signal,
@@ -2220,6 +2123,11 @@
           }
         }
         clearTimeout(timeoutId);
+        if (res.status === 429) {
+          AISettings.setServiceStatus("rate_limited");
+        } else if (res.ok) {
+          AISettings.setServiceStatus("ready");
+        }
 
         if (!res.ok) {
           let detail = `HTTP ${res.status}`;
@@ -2464,36 +2372,37 @@
             finalBadgeColor = "sky";
           }
 
-          if (AISettings.apiKey) {
-            const provider = AISettings.getProviderLabel();
-            setCoach(`Analyzing notable turn (${userSan} / ${maiaResult.chosen.san})...`, "Thinking...", "purple", false);
-            render();
-            try {
-              const coachReply = await askAICoachForMaiaMove({
-                fen: exportFEN(),
-                historyStr: formatMoveHistory(),
-                userSan,
-                userAssessment,
-                maiaAssessment,
-                maiaResult,
-                aiColor,
-                commentMode: "coach"
-              });
-              if (coachReply.coaching) {
-                finalCoaching = coachReply.coaching;
-                finalBadge = `Maia ${maiaResult.rating} (${maiaResult.chosen.san})`;
-                finalBadgeColor = "purple";
-                commentRecordKind = "coach";
-              }
-            } catch (err) {
-              console.warn(`${provider} coaching error:`, err);
-              finalBadgeColor = "amber";
-              shouldSpeak = false;
+          setCoach(`Analyzing notable turn (${userSan} / ${maiaResult.chosen.san})...`, "Thinking...", "purple", false);
+          render();
+          try {
+            const coachReply = await askAICoachForMaiaMove({
+              fen: exportFEN(),
+              historyStr: formatMoveHistory(),
+              userSan,
+              userAssessment,
+              maiaAssessment,
+              maiaResult,
+              aiColor,
+              commentMode: "coach"
+            });
+            if (coachReply.coaching) {
+              finalCoaching = coachReply.coaching;
+              finalBadge = `Maia ${maiaResult.rating} (${maiaResult.chosen.san})`;
+              finalBadgeColor = "purple";
+              commentRecordKind = "coach";
             }
+          } catch (err) {
+            console.warn("AI Coach error:", err);
+            if (String(err?.message || "").includes("429")) {
+              finalCoaching = `Coach is taking a breather — ${finalCoaching}`;
+              finalBadge = "Coach Resting";
+            }
+            finalBadgeColor = "amber";
+            shouldSpeak = false;
           }
         } else {
           // Routine turn: ~70% silent (fast play, no LLM/TTS), ~30% short playful taunt
-          const doTaunt = AISettings.apiKey && Math.random() < 0.30;
+          const doTaunt = Math.random() < 0.30;
           if (doTaunt) {
             try {
               const tauntReply = await askAICoachForMaiaMove({
@@ -2538,41 +2447,35 @@
         const pool = candidates.slice(0, Math.min(3, candidates.length));
         let chosenCandidate = pool[Math.floor(Math.random() * pool.length)];
 
-        if (AISettings.apiKey) {
-          const provider = AISettings.getProviderLabel();
-          setCoach(`${localNote} (Maia unavailable — asking ${provider} fallback...)`, "Fallback...", "amber", false);
-          render();
+        setCoach(`${localNote} (Maia unavailable — asking AI Coach fallback...)`, "Fallback...", "amber", false);
+        render();
 
-          try {
-            const aiReply = await askAICoachAndMove({
-              fen: exportFEN(),
-              historyStr: formatMoveHistory(),
-              userSan,
-              userEvalBefore,
-              userEvalAfter,
-              userBestSan,
-              candidates,
-              aiColor
-            });
+        try {
+          const aiReply = await askAICoachAndMove({
+            fen: exportFEN(),
+            historyStr: formatMoveHistory(),
+            userSan,
+            userEvalBefore,
+            userEvalAfter,
+            userBestSan,
+            candidates,
+            aiColor
+          });
 
-            const matched = candidates.find(c => c.san === aiReply.chosenMove);
-            if (matched) {
-              chosenCandidate = matched;
-            }
-            if (aiReply.coaching) {
-              finalCoaching = aiReply.coaching;
-              finalBadge = matched ? `Fallback ${provider} (${matched.san})` : `Fallback ${provider}`;
-              finalBadgeColor = "amber";
-            }
-          } catch (err) {
-            finalCoaching = `${localNote} (${provider} unavailable: ${err.message || "timeout"}. Playing offline fallback.)`;
-            finalBadge = "Fallback";
-            finalBadgeColor = "amber";
-            shouldSpeak = false;
+          const matched = candidates.find(c => c.san === aiReply.chosenMove);
+          if (matched) {
+            chosenCandidate = matched;
           }
-        } else {
-          finalBadge = "Fallback (Offline)";
+          if (aiReply.coaching) {
+            finalCoaching = aiReply.coaching;
+            finalBadge = matched ? `Fallback Coach (${matched.san})` : "Fallback Coach";
+            finalBadgeColor = "amber";
+          }
+        } catch (err) {
+          finalCoaching = `${localNote} (Coach unavailable: ${err.message || "timeout"}. Playing local fallback.)`;
+          finalBadge = "Fallback";
           finalBadgeColor = "amber";
+          shouldSpeak = false;
         }
         chosenMove = chosenCandidate.move;
       }
@@ -2754,7 +2657,7 @@
         const who = state.turn === "w" ? "White" : "Black";
         status.textContent = state.turn === state.playerColor
           ? `Your turn (${who}) • Tap or drag a piece to move`
-          : (state.aiBusy ? `${AISettings.getProviderLabel()} coach thinking (${who})...` : `Coach replying (${who})...`);
+          : (state.aiBusy ? `AI coach thinking (${who})...` : `Coach replying (${who})...`);
       }
 
       const moveList = document.getElementById("moveList");
@@ -2819,44 +2722,18 @@
       chevron.style.transform = isHidden ? "rotate(180deg)" : "rotate(0deg)";
     });
 
-    document.getElementById("saveApiKeyBtn").addEventListener("click", () => {
-      const baseUrl = document.getElementById("apiBaseUrlInput").value;
-      const key = document.getElementById("apiKeyInput").value;
-      AISettings.saveConnection(baseUrl, key);
-      if (AISettings.apiKey) {
-        const provider = AISettings.getProviderLabel();
-        setCoach(`${provider} API settings saved locally (model: ${AISettings.model}). Your next move will get live AI coaching and varied replies.`, `${provider} Ready`, "purple", false);
-      } else {
-        setCoach("No API key entered—running in offline mode with randomized top-3 moves.", "Offline Mode", "amber", false);
-      }
-    });
-
-    document.getElementById("clearApiKeyBtn").addEventListener("click", () => {
-      document.getElementById("apiKeyInput").value = "";
-      AISettings.saveConnection(document.getElementById("apiBaseUrlInput").value, "");
-      setCoach("API key cleared. Running in offline mode.", "Offline Mode", "amber", false);
-    });
-
-    const apiBaseUrlInput = document.getElementById("apiBaseUrlInput");
-    const modelInput = document.getElementById("modelInput");
     const styleSelect = document.getElementById("styleSelect");
     const ttsEngineSelect = document.getElementById("ttsEngineSelect");
     const ttsVoiceSelect = document.getElementById("ttsVoiceSelect");
-    const groqTtsKeyInput = document.getElementById("groqTtsKeyInput");
     const maiaLevelSelect = document.getElementById("maiaLevelSelect");
     const maiaFileInput = document.getElementById("maiaFileInput");
 
-    apiBaseUrlInput.value = AISettings.baseUrl;
-    modelInput.value = AISettings.model;
     styleSelect.value = AISettings.style;
     ttsEngineSelect.value = AISettings.ttsEngine;
     ttsVoiceSelect.value = AISettings.ttsVoice;
-    groqTtsKeyInput.value = AISettings.groqTtsKey;
     maiaLevelSelect.value = AISettings.maiaLevel;
 
-    apiBaseUrlInput.addEventListener("change", () => AISettings.saveConnection(apiBaseUrlInput.value, AISettings.apiKey));
-    modelInput.addEventListener("change", () => AISettings.savePrefs(modelInput.value, styleSelect.value));
-    styleSelect.addEventListener("change", () => AISettings.savePrefs(modelInput.value, styleSelect.value));
+    styleSelect.addEventListener("change", () => AISettings.savePrefs(styleSelect.value));
     maiaLevelSelect.addEventListener("change", () => {
       AISettings.saveMaiaLevel(maiaLevelSelect.value);
       const cfg = MAIA_LEVELS[AISettings.maiaLevel];
@@ -2884,10 +2761,9 @@
       });
     }
 
-    const saveTts = () => AISettings.saveTtsPrefs(ttsEngineSelect.value, ttsVoiceSelect.value, groqTtsKeyInput.value);
+    const saveTts = () => AISettings.saveTtsPrefs(ttsEngineSelect.value, ttsVoiceSelect.value);
     ttsEngineSelect.addEventListener("change", saveTts);
     ttsVoiceSelect.addEventListener("change", saveTts);
-    groqTtsKeyInput.addEventListener("change", saveTts);
 
     AISettings.updateUI();
 
@@ -2936,10 +2812,6 @@
     });
 
     async function askAICoachForReview(resultText) {
-      const baseUrl = (AISettings.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
-      const url = `${baseUrl}/chat/completions`;
-      const apiKey = AISettings.apiKey;
-      const model = AISettings.model || DEFAULT_MODEL;
       const style = AISettings.style;
       const userColorName = state.playerColor === "w" ? "White" : "Black";
       const coachColorName = state.playerColor === "w" ? "Black" : "White";
@@ -2966,14 +2838,12 @@
         `Respond with JSON only: {"review":"..."}`;
 
       const headers = { "Content-Type": "application/json" };
-      if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000);
 
       const makeRequest = (includeResponseFormat) => {
         const body = {
-          model,
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userPrompt }
@@ -2981,7 +2851,7 @@
           temperature: 0.75
         };
         if (includeResponseFormat) body.response_format = { type: "json_object" };
-        return fetch(url, { method: "POST", headers, signal: controller.signal, body: JSON.stringify(body) });
+        return fetch(CHAT_API_ENDPOINT, { method: "POST", headers, signal: controller.signal, body: JSON.stringify(body) });
       };
 
       try {
@@ -2993,6 +2863,11 @@
           }
         }
         clearTimeout(timeoutId);
+        if (res.status === 429) {
+          AISettings.setServiceStatus("rate_limited");
+        } else if (res.ok) {
+          AISettings.setServiceStatus("ready");
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const text = data?.choices?.[0]?.message?.content;
@@ -3010,18 +2885,16 @@
         setCoach("Play a few moves first, then click Review Game for a coaching summary.", "Review", "sky");
         return;
       }
-      if (AISettings.apiKey) {
-        setCoach(resultText ? `${resultText} Preparing coach review...` : "Preparing coach review...", "Reviewing...", "purple", false);
-        try {
-          const review = await askAICoachForReview(resultText);
-          if (review) {
-            const fullText = resultText ? `${resultText} ${review}` : review;
-            setCoach(fullText, "Coach Review", "purple", true);
-            return;
-          }
-        } catch (err) {
-          console.warn("LLM review failed, using offline summary:", err);
+      setCoach(resultText ? `${resultText} Preparing coach review...` : "Preparing coach review...", "Reviewing...", "purple", false);
+      try {
+        const review = await askAICoachForReview(resultText);
+        if (review) {
+          const fullText = resultText ? `${resultText} ${review}` : review;
+          setCoach(fullText, "Coach Review", "purple", true);
+          return;
         }
+      } catch (err) {
+        console.warn("LLM review failed, using offline summary:", err);
       }
       const warns = state.coachNotes.filter(n => n.severity === "warn");
       const goods = state.coachNotes.filter(n => n.severity === "good");

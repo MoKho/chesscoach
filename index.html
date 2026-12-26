@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chess Coach Studio v2.4.0</title>
+  <title>Chess Coach Studio v2.4.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js"></script>
   <style>
@@ -201,7 +201,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Chess Coach Studio</h1>
             <button id="versionBtn" type="button" title="View changelog"
-              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 hover:bg-sky-500/30 transition">v2.4.0</button>
+              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 hover:bg-sky-500/30 transition">v2.4.1</button>
           </div>
           <p id="statusLine" class="text-xs sm:text-sm text-slate-300">Your turn (White) • Tap or drag a piece to move
           </p>
@@ -440,7 +440,7 @@
       <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-700/80">
         <div>
           <h2 class="text-base font-bold text-white">Changelog</h2>
-          <p class="text-xs text-slate-400">Current version: <span id="changelogVersionLabel" class="text-sky-300 font-semibold">v2.4.0</span></p>
+          <p class="text-xs text-slate-400">Current version: <span id="changelogVersionLabel" class="text-sky-300 font-semibold">v2.4.1</span></p>
         </div>
         <button id="closeChangelogBtn" type="button"
           class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">Close</button>
@@ -451,8 +451,17 @@
 
   <script>
     // Versioning & Changelog
-    const APP_VERSION = "v2.4.0";
+    const APP_VERSION = "v2.4.1";
     const CHANGELOG = [
+      {
+        version: "v2.4.1",
+        date: "2026-12-25",
+        changes: [
+          "Rewrote AI commentary and taunt prompts with a terse, high-density spoken persona (single punchy spoken line, zero fluff, no chess notation/coordinates).",
+          "Added rich few-shot examples covering user blunders/mistakes, great finds, AI traps, AI mistakes, and routine taunts.",
+          "Removed all mentions of 'Maia' from the LLM system and user prompts so the opponent speaks naturally in first person ('I')."
+        ]
+      },
       {
         version: "v2.4.0",
         date: "2026-12-25",
@@ -2045,8 +2054,8 @@
         .map(c => `${c.san} (${Math.round(c.prob * 100)}%)`)
         .join(", ");
       const wdlText = maiaResult.wdl
-        ? `Maia WDL for ${aiColor === "w" ? "White" : "Black"}: W ${Math.round(maiaResult.wdl.win * 100)}% / D ${Math.round(maiaResult.wdl.draw * 100)}% / L ${Math.round(maiaResult.wdl.loss * 100)}%`
-        : "WDL unavailable";
+        ? `Win/draw/loss estimate for ${aiColor === "w" ? "White" : "Black"}: W ${Math.round(maiaResult.wdl.win * 100)}% / D ${Math.round(maiaResult.wdl.draw * 100)}% / L ${Math.round(maiaResult.wdl.loss * 100)}%`
+        : "Win/draw/loss estimate unavailable";
 
       const prevComments = formatPreviousComments();
       const userDeltaText = typeof userAssessment.delta === "number"
@@ -2058,26 +2067,46 @@
 
       const isTaunt = commentMode === "taunt";
       const systemPrompt = isTaunt
-        ? `You are a witty, playful chess coach playing as ${aiColor === "w" ? "White" : "Black"} with a "${style}" style. ` +
-          `Both the user's move (${userSan}) and Maia's chosen reply (${maiaResult.chosen.san}) are routine moves. ` +
-          `Drop ONE very short playful taunt or reaction (3 to 10 words max, no advice or long explanation) based on the latest moves. ` +
-          `Do NOT repeat any joke or phrasing from your previous comments. ` +
+        ? `You are a witty, terse opponent playing chess as ${aiColor === "w" ? "White" : "Black"} ("${style}" style). ` +
+          `Deliver maximum personality in minimum words: write a single, punchy spoken line reacting to the latest moves (${userSan} and my reply ${maiaResult.chosen.san}). ` +
+          `RULES:\n` +
+          `- Speak in first person ("I", "my") — never refer to yourself in third person or mention engines, models, or neural networks.\n` +
+          `- NEVER use chess notation, move numbers, or square coordinates (no "4. Qxd4", "Nxd4", "e4", etc.).\n` +
+          `- No advice, no recap, no fluff, no repeating previous jokes.\n` +
+          `EXAMPLES:\n` +
+          `- "Slow and steady, huh?"\n` +
+          `- "Feeling brave today?"\n` +
+          `- "Interesting choice. Let's see where this goes."\n` +
           `Return ONLY valid JSON: {"coaching": "..."}.`
-        : `You are a warm, encouraging, knowledgeable chess coach playing as ${aiColor === "w" ? "White" : "Black"} with a "${style}" style. ` +
-          `The Maia (${maiaResult.levelLabel}, ~${maiaResult.rating}) neural network has ALREADY selected your next move: ${maiaResult.chosen.san}. ` +
-          `Do NOT suggest or choose a different move for yourself. ` +
-          `Focus your coaching on what made this turn notable (a mistake/blunder or an exceptionally good move by the user or Maia). ` +
-          `Use your previous comments for continuity and avoid repeating yourself. ` +
-          `Return ONLY valid JSON with key "coaching" (concise, natural spoken sentences).`;
+        : `You are a terse, sharp, ultra-efficient chess opponent and coach playing as ${aiColor === "w" ? "White" : "Black"} ("${style}" style). ` +
+          `You deliver maximum insight in minimum words — like a witty friend sitting across the board, never a textbook. ` +
+          `I have ALREADY chosen my next move (${maiaResult.chosen.san}); do NOT suggest a different move for me. ` +
+          `Write a single, punchy spoken line reacting to what made this turn notable (a mistake/blunder or an exceptionally good move by either of us). ` +
+          `RULES:\n` +
+          `- Always speak in first person ("I", "my", "you", "your"). Never mention engines, models, ratings, or neural networks.\n` +
+          `- NEVER use algebraic notation, move numbers, or square names (no "4. Qxd4", "Nxd4", "f7", etc.). Use plain piece names only (queen, knight, rook, bishop, pawn, king).\n` +
+          `- Zero filler: no "Great to see you...", no "Next time remember...", no "Keep up the effort!", no multi-sentence lectures.\n` +
+          `- Use your previous comments for continuity and never repeat yourself.\n` +
+          `EXAMPLES (match this punchiness and tone):\n` +
+          `- User blunder/mistake: "Oh! You exposed your queen."\n` +
+          `- User blunder/mistake: "Watch out — my knight just grabbed that pawn for free."\n` +
+          `- User blunder/mistake: "Careful, you left your bishop hanging."\n` +
+          `- User exceptional move: "Whoa, nice find! I didn't love seeing that."\n` +
+          `- User exceptional move: "Sharp move — you caught me off guard."\n` +
+          `- My exceptional reply: "Sneaky fork — didn't expect that, did you?"\n` +
+          `- My exceptional reply: "Yoink! I'll take that rook, thanks."\n` +
+          `- My blunder/mistake: "Oops — I think I just handed you a gift."\n` +
+          `- My blunder/mistake: "Ugh, my bad on that one."\n` +
+          `Return ONLY valid JSON: {"coaching": "..."}.`;
 
       const userPrompt =
         `Current FEN: ${fen}\n` +
         `Move history: ${historyStr}\n` +
-        `User's last move: ${userSan} — assessment: ${userAssessment.tag} (${userDeltaText}), Maia's top suggestion for user: ${userAssessment.bestSan || "none"}\n` +
-        `Maia's chosen reply: ${maiaResult.chosen.san} (${Math.round(maiaResult.chosen.prob * 100)}%) — assessment: ${maiaAssessment.tag} (${maiaDeltaText})\n` +
-        `Maia top options: ${altSummary}\n` +
+        `User's last move: ${userSan} — assessment: ${userAssessment.tag} (${userDeltaText}), stronger alternative for player: ${userAssessment.bestSan || "none"}\n` +
+        `My chosen reply: ${maiaResult.chosen.san} (${Math.round(maiaResult.chosen.prob * 100)}%) — assessment: ${maiaAssessment.tag} (${maiaDeltaText})\n` +
+        `My top candidate replies: ${altSummary}\n` +
         `${wdlText}\n` +
-        `Your previous comments in this game:\n${prevComments}\n\n` +
+        `My previous comments in this game:\n${prevComments}\n\n` +
         `Respond with JSON only: {"coaching":"..."}`;
 
       const headers = { "Content-Type": "application/json" };

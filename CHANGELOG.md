@@ -2,6 +2,12 @@
 
 All notable changes to **Chess Coach Studio** are documented in this file.
 
+## v2.4.1 — 2026-12-25
+- Rewrote the coaching and taunt prompts in `askAICoachForMaiaMove()` with a terse, high-density spoken persona ("single, punchy spoken line", zero filler, no chess notation or move numbers).
+- Added few-shot examples covering user mistakes/blunders, user great finds, AI traps, AI mistakes, and routine taunts.
+- Removed all mentions of "Maia" from the LLM system and user prompts so the opponent speaks naturally in first person (`"I"`).
+- Left `VoiceCoach.speak()` chunking unchanged (no hard character cap).
+
 ## v2.4.0 — 2026-12-25
 - Integrated **`chess.js` (v0.13.4)** as the single source of truth for move validation, FEN, SAN, undo, and all official game-over flags (`game_over()`, `in_checkmate()`, `in_stalemate()`, `insufficient_material()`, `in_threefold_repetition()`, and `in_draw()` covering the 50-move rule).
 - Kept Maia ONNX as primary move selector/evaluator and the lightweight JS candidate picker + LLM fallback route intact.

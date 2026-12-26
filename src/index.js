@@ -1,4 +1,5 @@
 import { handleChat, jsonResponse } from "./routes/chat.js";
+import { handleTts } from "./routes/tts.js";
 
 export default {
 	async fetch(request, env, ctx) {
@@ -16,10 +17,7 @@ export default {
 		}
 
 		if (url.pathname === "/api/tts") {
-			return jsonResponse(
-				{ error: `${url.pathname} is not implemented yet.` },
-				501
-			);
+			return handleTts(request, env);
 		}
 
 		if (url.pathname.startsWith("/api/")) {

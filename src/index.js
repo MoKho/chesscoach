@@ -1,12 +1,4 @@
-function jsonResponse(data, status = 200) {
-	return new Response(JSON.stringify(data), {
-		status,
-		headers: {
-			"Content-Type": "application/json",
-			"Cache-Control": "no-store",
-		},
-	});
-}
+import { handleChat, jsonResponse } from "./routes/chat.js";
 
 export default {
 	async fetch(request, env, ctx) {
@@ -19,7 +11,11 @@ export default {
 			});
 		}
 
-		if (url.pathname === "/api/chat" || url.pathname === "/api/tts") {
+		if (url.pathname === "/api/chat") {
+			return handleChat(request, env);
+		}
+
+		if (url.pathname === "/api/tts") {
 			return jsonResponse(
 				{ error: `${url.pathname} is not implemented yet.` },
 				501

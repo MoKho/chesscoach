@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chess Coach Studio v2.5.1</title>
+  <title>Chess Coach Studio v2.5.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <style>
@@ -205,7 +205,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Chess Coach Studio</h1>
             <span id="versionBadge"
-              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300">v2.5.1</span>
+              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300">v2.5.2</span>
           </div>
           <p id="statusLine" class="text-xs sm:text-sm text-slate-300">Your turn (White) • Tap or drag a piece to move
           </p>
@@ -439,7 +439,7 @@
 
   <script>
     // App Version
-    const APP_VERSION = "v2.5.1";
+    const APP_VERSION = "v2.5.2";
 
     // Core chess constants
     const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -579,7 +579,7 @@
     };
     AISettings.load();
 
-    // Sound Effects: local MP3 files in ./sounds/ with synthesized Web Audio fallback
+    // Sound Effects: local MP3 files in ./sounds/ (cached in AudioBuffer over HTTP) with synthesized Web Audio fallback
     const SoundFX = {
       enabled: true,
       ctx: null,
@@ -591,6 +591,8 @@
         gameOver: "./sounds/notify.mp3"
       },
       cache: {},
+      buffers: {},
+      loading: {},
       missing: {},
       ensureContext() {
         try {
@@ -605,11 +607,64 @@
           // Ignore audio init errors
         }
       },
+      playBuffer(buffer) {
+        this.ensureContext();
+        if (!this.ctx || !buffer) return false;
+        try {
+          const source = this.ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(this.ctx.destination);
+          source.start(0);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      },
+      loadBuffer(key) {
+        if (this.buffers[key]) return Promise.resolve(this.buffers[key]);
+        if (this.missing[key]) return Promise.resolve(null);
+        if (this.loading[key]) return this.loading[key];
+        const src = this.files[key];
+        this.ensureContext();
+        if (!src || !this.ctx || typeof fetch !== "function") {
+          this.missing[key] = true;
+          return Promise.resolve(null);
+        }
+        this.loading[key] = fetch(src)
+          .then(res => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.arrayBuffer();
+          })
+          .then(arr => this.ctx.decodeAudioData(arr))
+          .then(buf => {
+            this.buffers[key] = buf;
+            return buf;
+          })
+          .catch(() => {
+            this.missing[key] = true;
+            return null;
+          })
+          .finally(() => {
+            delete this.loading[key];
+          });
+        return this.loading[key];
+      },
       playFile(key, fallbackFn) {
         if (!this.enabled) return;
         const src = this.files[key];
         if (!src || this.missing[key]) {
           fallbackFn();
+          return;
+        }
+        if (window.location.protocol !== "file:") {
+          if (this.buffers[key]) {
+            if (!this.playBuffer(this.buffers[key])) fallbackFn();
+            return;
+          }
+          this.loadBuffer(key).then(buf => {
+            if (!this.enabled) return;
+            if (!buf || !this.playBuffer(buf)) fallbackFn();
+          });
           return;
         }
         try {
@@ -620,15 +675,16 @@
             base.addEventListener("error", () => { this.missing[key] = true; }, { once: true });
             this.cache[key] = base;
           }
-          const clone = base.cloneNode();
-          clone.currentTime = 0;
-          const p = clone.play();
+          base.currentTime = 0;
+          const p = base.play();
           if (p && typeof p.catch === "function") {
             p.catch(() => {
+              this.missing[key] = true;
               fallbackFn();
             });
           }
         } catch (e) {
+          this.missing[key] = true;
           fallbackFn();
         }
       },

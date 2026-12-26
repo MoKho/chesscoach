@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chess Coach Studio v2.4.1</title>
+  <title>Chess Coach Studio v2.4.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js"></script>
   <style>
@@ -200,8 +200,8 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Chess Coach Studio</h1>
-            <button id="versionBtn" type="button" title="View changelog"
-              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 hover:bg-sky-500/30 transition">v2.4.1</button>
+            <span id="versionBadge"
+              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300">v2.4.2</span>
           </div>
           <p id="statusLine" class="text-xs sm:text-sm text-slate-300">Your turn (White) • Tap or drag a piece to move
           </p>
@@ -433,108 +433,9 @@
     </aside>
   </div>
 
-  <!-- Changelog Modal -->
-  <div id="changelogModal"
-    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
-    <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden">
-      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-700/80">
-        <div>
-          <h2 class="text-base font-bold text-white">Changelog</h2>
-          <p class="text-xs text-slate-400">Current version: <span id="changelogVersionLabel" class="text-sky-300 font-semibold">v2.4.1</span></p>
-        </div>
-        <button id="closeChangelogBtn" type="button"
-          class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">Close</button>
-      </div>
-      <div id="changelogList" class="p-5 max-h-[65vh] overflow-y-auto space-y-4 text-xs text-slate-200"></div>
-    </div>
-  </div>
-
   <script>
-    // Versioning & Changelog
-    const APP_VERSION = "v2.4.1";
-    const CHANGELOG = [
-      {
-        version: "v2.4.1",
-        date: "2026-12-25",
-        changes: [
-          "Rewrote AI commentary and taunt prompts with a terse, high-density spoken persona (single punchy spoken line, zero fluff, no chess notation/coordinates).",
-          "Added rich few-shot examples covering user blunders/mistakes, great finds, AI traps, AI mistakes, and routine taunts.",
-          "Removed all mentions of 'Maia' from the LLM system and user prompts so the opponent speaks naturally in first person ('I')."
-        ]
-      },
-      {
-        version: "v2.4.0",
-        date: "2026-12-25",
-        changes: [
-          "Integrated chess.js (v0.13.4) as the single source of truth for game rules, moves, FEN, SAN, undo, and all official game-over flags.",
-          "checkGameEnd() now uses chess.js directly for checkmate, stalemate, insufficient material, threefold repetition, and 50-move draw detection.",
-          "Kept Maia ONNX as primary move selector/evaluator and the lightweight JS candidate picker + LLM fallback route intact."
-        ]
-      },
-      {
-        version: "v2.3.0",
-        date: "2026-12-25",
-        changes: [
-          "Added automatic insufficient-material draw detection (K vs K, K+B vs K, K+N vs K, and same-color bishops K+B vs K+B).",
-          "Updated SoundFX to play local MP3 files from ./sounds/ (move-self.mp3, capture.mp3, castle.mp3, move-check.mp3, notify.mp3) with automatic Web Audio API fallback.",
-          "Added a natural random delay (0.7s–1.6s) before Maia replies on silent turns so moves don't happen instantaneously."
-        ]
-      },
-      {
-        version: "v2.2.1",
-        date: "2026-12-25",
-        changes: [
-          "Fixed Groq openai/gpt-oss-20b json_validate_failed (empty failed_generation) errors by retrying without response_format when JSON validation fails and extracting JSON from the response.",
-          "Skipped voice TTS requests whenever an LLM completion fails so error messages are never read aloud."
-        ]
-      },
-      {
-        version: "v2.2.0",
-        date: "2026-12-25",
-        changes: [
-          "Added selective Maia-driven coaching workflow: the AI now speaks up on notable moves (mistakes, blunders, or exceptionally good finds by either you or Maia).",
-          "On routine moves, Maia stays silent ~70% of the time (instant reply, no LLM/TTS call) or drops a short playful taunt ~30% of the time.",
-          "Added full game-scoped LLM comment memory (previous comments sent on every Maia LLM turn so the coach avoids repeating itself and remembers context). Cleared on New Game and trimmed on Undo.",
-          "Kept the existing JS engine + LLM fallback route completely intact."
-        ]
-      },
-      {
-        version: "v2.1.1",
-        date: "2026-12-25",
-        changes: [
-          "Changed AI move timing to proceed as soon as the speech response arrives (instead of waiting for audio playback to finish).",
-          "Added graceful file:// detection and a manual .onnx file loader in AI Coach Settings to avoid CORS fetch errors when opened without a local HTTP server."
-        ]
-      },
-      {
-        version: "v2.1.0",
-        date: "2026-12-25",
-        changes: [
-          "Added Maia ONNX neural engine (onnxruntime-web) with three selectable levels: Skilled (maia-1100.onnx, default), Professional (maia-1500.onnx), and World Class (maia-1900.onnx).",
-          "Updated LLM prompt in Maia mode so Maia picks the next move and the LLM focuses purely on coaching commentary.",
-          "Kept the original local JS engine + LLM move-selection route intact as a per-turn automatic fallback if Maia fails to load or respond.",
-          "Updated AI move timing to wait for voice coaching speech (Groq Orpheus or browser TTS fallback) to finish before playing the reply on the board."
-        ]
-      },
-      {
-        version: "v2.0.0",
-        date: "2026-12-25",
-        changes: [
-          "Replaced Google Gemini API with OpenAI-compatible Chat Completions API (Groq or any compatible provider).",
-          "Changed default LLM model to openai/gpt-oss-20b on Groq with editable Base URL and Model fields.",
-          "Added Groq Orpheus TTS (canopylabs/orpheus-v1-english, default voice: autumn, wav) with chunking for the 200-char limit and Chrome/browser TTS fallback.",
-          "Added version badge at the top of the page with an interactive changelog modal.",
-          "Removed K+R vs K drill completely from the game."
-        ]
-      },
-      {
-        version: "v1.0.0",
-        date: "Baseline",
-        changes: [
-          "Initial Chess Coach Studio HTML app with Gemini API coaching, browser TTS, Web Audio SFX, hints, undo, review, clocks, and K+R vs K drill."
-        ]
-      }
-    ];
+    // App Version
+    const APP_VERSION = "v2.4.2";
 
     // Core chess constants
     const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -2065,26 +1966,24 @@
         ? `${maiaAssessment.delta >= 0 ? "+" : ""}${Math.round(maiaAssessment.delta * 100)}% win chance`
         : "N/A";
 
+      const userColorName = aiColor === "w" ? "Black" : "White";
+      const coachColorName = aiColor === "w" ? "White" : "Black";
+
       const isTaunt = commentMode === "taunt";
       const systemPrompt = isTaunt
-        ? `You are a witty, terse opponent playing chess as ${aiColor === "w" ? "White" : "Black"} ("${style}" style). ` +
-          `Deliver maximum personality in minimum words: write a single, punchy spoken line reacting to the latest moves (${userSan} and my reply ${maiaResult.chosen.san}). ` +
+        ? `You are a witty, terse chess coach playing as ${coachColorName} against the User playing as ${userColorName} ("${style}" style). ` +
+          `Deliver maximum personality in minimum words: write a single, punchy spoken line reacting to the latest user's moves (${userSan} and your own previous moves ${maiaResult.chosen.san}). ` +
           `RULES:\n` +
-          `- Speak in first person ("I", "my") — never refer to yourself in third person or mention engines, models, or neural networks.\n` +
-          `- NEVER use chess notation, move numbers, or square coordinates (no "4. Qxd4", "Nxd4", "e4", etc.).\n` +
-          `- No advice, no recap, no fluff, no repeating previous jokes.\n` +
-          `EXAMPLES:\n` +
-          `- "Slow and steady, huh?"\n` +
-          `- "Feeling brave today?"\n` +
-          `- "Interesting choice. Let's see where this goes."\n` +
+          `- Speak directly to the User in first person ("I", "my") as the Coach — never refer to yourself in third person or mention engines, models, or software names.\n` +
+          `- Instead of using chess notation, move numbers, or square coordinates (no "4. Qxd4", "Nxd4", "e4", etc.), try to communicate the learning point for the user to become better at chess. Instead of being a narrator, be a coach.\n` +
           `Return ONLY valid JSON: {"coaching": "..."}.`
-        : `You are a terse, sharp, ultra-efficient chess opponent and coach playing as ${aiColor === "w" ? "White" : "Black"} ("${style}" style). ` +
-          `You deliver maximum insight in minimum words — like a witty friend sitting across the board, never a textbook. ` +
-          `I have ALREADY chosen my next move (${maiaResult.chosen.san}); do NOT suggest a different move for me. ` +
-          `Write a single, punchy spoken line reacting to what made this turn notable (a mistake/blunder or an exceptionally good move by either of us). ` +
+        : `You are a sharp, ultra-efficient chess coach playing as ${coachColorName} against the User playing as ${userColorName} ("${style}" style). ` +
+          `You deliver maximum insight in minimum words — like a sharp coach sitting across the board, never a textbook narrator. ` +
+          `You have ALREADY played your move on the board as Coach (${maiaResult.chosen.san}); do NOT suggest a different move for yourself. ` +
+          `Write a single, punchy spoken line reacting to what made this turn notable (a mistake/blunder or an exceptionally good move by either of you). ` +
           `RULES:\n` +
-          `- Always speak in first person ("I", "my", "you", "your"). Never mention engines, models, ratings, or neural networks.\n` +
-          `- NEVER use algebraic notation, move numbers, or square names (no "4. Qxd4", "Nxd4", "f7", etc.). Use plain piece names only (queen, knight, rook, bishop, pawn, king).\n` +
+          `- Always speak directly to the User in first person ("I", "my", "you", "your"). Never mention engines, models, ratings, or software names.\n` +
+          `- Instead of using chess notation, move numbers, or square coordinates (no "4. Qxd4", "Nxd4", "e4", etc.), try to communicate the learning point for the user to become better at chess. Instead of being a narrator, be a coach. Use plain piece names only (queen, knight, rook, bishop, pawn, king).\n` +
           `- Zero filler: no "Great to see you...", no "Next time remember...", no "Keep up the effort!", no multi-sentence lectures.\n` +
           `- Use your previous comments for continuity and never repeat yourself.\n` +
           `EXAMPLES (match this punchiness and tone):\n` +
@@ -2093,20 +1992,19 @@
           `- User blunder/mistake: "Careful, you left your bishop hanging."\n` +
           `- User exceptional move: "Whoa, nice find! I didn't love seeing that."\n` +
           `- User exceptional move: "Sharp move — you caught me off guard."\n` +
-          `- My exceptional reply: "Sneaky fork — didn't expect that, did you?"\n` +
-          `- My exceptional reply: "Yoink! I'll take that rook, thanks."\n` +
-          `- My blunder/mistake: "Oops — I think I just handed you a gift."\n` +
-          `- My blunder/mistake: "Ugh, my bad on that one."\n` +
+          `- Coach exceptional reply: "Sneaky fork — didn't expect that, did you?"\n` +
+          `- Coach exceptional reply: "I'll gladly take that free rook, thanks."\n` +
+          `- Coach blunder/mistake: "Oops — I think I just handed you a gift."\n` +
           `Return ONLY valid JSON: {"coaching": "..."}.`;
 
       const userPrompt =
         `Current FEN: ${fen}\n` +
         `Move history: ${historyStr}\n` +
-        `User's last move: ${userSan} — assessment: ${userAssessment.tag} (${userDeltaText}), stronger alternative for player: ${userAssessment.bestSan || "none"}\n` +
-        `My chosen reply: ${maiaResult.chosen.san} (${Math.round(maiaResult.chosen.prob * 100)}%) — assessment: ${maiaAssessment.tag} (${maiaDeltaText})\n` +
-        `My top candidate replies: ${altSummary}\n` +
+        `User's move (${userColorName}): ${userSan} — assessment: ${userAssessment.tag} (${userDeltaText}), stronger alternative for player: ${userAssessment.bestSan || "none"}\n` +
+        `Coach's move (${coachColorName}): ${maiaResult.chosen.san} (${Math.round(maiaResult.chosen.prob * 100)}%) — assessment: ${maiaAssessment.tag} (${maiaDeltaText})\n` +
+        `Coach's top alternative candidate replies considered: ${altSummary}\n` +
         `${wdlText}\n` +
-        `My previous comments in this game:\n${prevComments}\n\n` +
+        `Previous Coach comments in this game:\n${prevComments}\n\n` +
         `Respond with JSON only: {"coaching":"..."}`;
 
       const headers = { "Content-Type": "application/json" };
@@ -2799,30 +2697,9 @@
       }
     }
 
-    // Version & Changelog modal
-    const versionBtn = document.getElementById("versionBtn");
-    const changelogModal = document.getElementById("changelogModal");
-    const closeChangelogBtn = document.getElementById("closeChangelogBtn");
-    const changelogList = document.getElementById("changelogList");
-    versionBtn.textContent = APP_VERSION;
-    document.getElementById("changelogVersionLabel").textContent = APP_VERSION;
-    changelogList.innerHTML = CHANGELOG.map(entry => `
-      <div class="rounded-xl bg-slate-800/70 border border-slate-700/80 p-3.5">
-        <div class="flex items-center justify-between mb-2">
-          <span class="font-bold text-sky-300 text-sm">${entry.version}</span>
-          <span class="text-[11px] text-slate-400">${entry.date}</span>
-        </div>
-        <ul class="list-disc list-inside space-y-1 text-slate-200">
-          ${entry.changes.map(c => `<li>${c}</li>`).join("")}
-        </ul>
-      </div>
-    `).join("");
-
-    versionBtn.addEventListener("click", () => changelogModal.classList.remove("hidden"));
-    closeChangelogBtn.addEventListener("click", () => changelogModal.classList.add("hidden"));
-    changelogModal.addEventListener("click", (e) => {
-      if (e.target === changelogModal) changelogModal.classList.add("hidden");
-    });
+    // Version badge sync
+    const versionBadge = document.getElementById("versionBadge");
+    if (versionBadge) versionBadge.textContent = APP_VERSION;
 
     // AI Coach Settings event listeners
     document.getElementById("aiSettingsToggle").addEventListener("click", () => {

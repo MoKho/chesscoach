@@ -2,6 +2,12 @@
 
 All notable changes to **Chess Coach Studio** are documented in this file.
 
+## v2.4.2 — 2026-12-26
+- Removed embedded changelog array and modal from index.html (CHANGELOG.md is now the single source of truth).
+- Replaced ambiguous "My" variable labels in prompts with clear role binding ("User's move (Color)" and "Coach's move (Color)").
+- Updated taunt and coach prompt instructions to focus on coaching communication over narration, eliminating move numbers and algebraic coordinates.
+- Removed unhelpful taunt examples.
+
 ## v2.4.1 — 2026-12-25
 - Rewrote the coaching and taunt prompts in `askAICoachForMaiaMove()` with a terse, high-density spoken persona ("single, punchy spoken line", zero filler, no chess notation or move numbers).
 - Added few-shot examples covering user mistakes/blunders, user great finds, AI traps, AI mistakes, and routine taunts.

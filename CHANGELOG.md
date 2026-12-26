@@ -2,6 +2,9 @@
 
 All notable changes to **Chess Coach Studio** are documented in this file.
 
+## v2.4.3 — 2026-12-26
+- Switched `chess.js` CDN script from `0.13.4` (ESM-only `export`) to `0.10.3` (classic global `var Chess`) to fix `Uncaught SyntaxError: Unexpected token 'export'`.
+
 ## v2.4.2 — 2026-12-26
 - Removed embedded changelog array and modal from index.html (CHANGELOG.md is now the single source of truth).
 - Replaced ambiguous "My" variable labels in prompts with clear role binding ("User's move (Color)" and "Coach's move (Color)").

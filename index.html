@@ -1,0 +1,2976 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess Coach Studio v2.4.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js"></script>
+  <style>
+    body {
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      aspect-ratio: 1 / 1;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5);
+      border: 3px solid #334155;
+      touch-action: manipulation;
+    }
+
+    .arrow-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .square {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .square.light {
+      background: #e8d5b5;
+    }
+
+    .square.dark {
+      background: #b58863;
+    }
+
+    .square.selected {
+      box-shadow: inset 0 0 0 4px rgba(56, 189, 248, 0.95);
+    }
+
+    .square.last-move {
+      background: rgba(250, 204, 21, 0.45) !important;
+    }
+
+    .square.in-check {
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.9) 0%, rgba(185, 28, 28, 0.55) 65%, transparent 100%) !important;
+    }
+
+    .square.drag-over {
+      box-shadow: inset 0 0 0 4px rgba(16, 185, 129, 0.9);
+    }
+
+    .square.legal::after {
+      content: "";
+      position: absolute;
+      width: 28%;
+      height: 28%;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.35);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .square.legal.has-piece::after {
+      width: 86%;
+      height: 86%;
+      background: transparent;
+      border: 4px solid rgba(15, 23, 42, 0.45);
+    }
+
+    .square.legal.castle::after {
+      width: 44%;
+      height: 44%;
+      background: transparent;
+      border: 4px dashed rgba(14, 165, 233, 0.85);
+    }
+
+    .piece {
+      font-size: clamp(28px, 6.4vw, 52px);
+      line-height: 1;
+      z-index: 2;
+      font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", serif;
+      cursor: grab;
+    }
+
+    .piece:active {
+      cursor: grabbing;
+    }
+
+    /* Solid filled Unicode glyphs for both sides with crisp standard text-shadow outlines */
+    .piece.white-piece {
+      color: #ffffff;
+      text-shadow:
+        -1px -1px 0 #111827,
+        1px -1px 0 #111827,
+        -1px 1px 0 #111827,
+        1px 1px 0 #111827,
+        0 2px 3px rgba(0, 0, 0, 0.45);
+    }
+
+    .piece.black-piece {
+      color: #111827;
+      text-shadow:
+        -0.8px -0.8px 0 #f8fafc,
+        0.8px -0.8px 0 #f8fafc,
+        -0.8px 0.8px 0 #f8fafc,
+        0.8px 0.8px 0 #f8fafc,
+        0 2px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    .coord {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.72;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .coord.rank {
+      top: 2px;
+      left: 3px;
+    }
+
+    .coord.file {
+      bottom: 2px;
+      right: 3px;
+    }
+
+    .light .coord {
+      color: #7c5838;
+    }
+
+    .dark .coord {
+      color: #f3e5cc;
+    }
+
+    .clock {
+      transition: all 0.2s ease;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clock.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    }
+
+    .clock.flagged {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+      border-color: #fca5a5 !important;
+      animation: pulseFlag 0.8s infinite alternate;
+    }
+
+    @keyframes pulseFlag {
+      from {
+        opacity: 1;
+      }
+
+      to {
+        opacity: 0.55;
+      }
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col items-center justify-start p-3 sm:p-6">
+  <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Left Column: Header, Clocks, Board, Actions -->
+    <section class="lg:col-span-7 flex flex-col items-center gap-3 w-full">
+      <div class="w-full max-w-[520px] flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Chess Coach Studio</h1>
+            <button id="versionBtn" type="button" title="View changelog"
+              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 hover:bg-sky-500/30 transition">v2.4.0</button>
+          </div>
+          <p id="statusLine" class="text-xs sm:text-sm text-slate-300">Your turn (White) • Tap or drag a piece to move
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="playWhiteBtn"
+            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 transition">Play
+            White</button>
+          <button id="playBlackBtn"
+            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 text-slate-200 hover:bg-slate-600 transition">Play
+            Black</button>
+          <button id="soundBtn"
+            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 border border-slate-600 text-emerald-300 hover:bg-slate-700 transition">Sound:
+            On</button>
+          <button id="voiceBtn"
+            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 border border-slate-600 text-sky-300 hover:bg-slate-700 transition">Voice:
+            On</button>
+          <button id="testVoiceBtn"
+            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 hover:bg-sky-500/30 transition">Test
+            Voice</button>
+        </div>
+      </div>
+
+      <!-- Top Clock (Opponent) -->
+      <div class="w-full max-w-[520px] flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="topLabel" class="text-xs font-semibold text-slate-300">Coach (Black)</span>
+          <select id="maiaLevelSelect" title="Maia model level"
+            class="text-xs bg-slate-800 border border-indigo-500/50 text-indigo-200 rounded-lg px-2 py-1 focus:outline-none focus:border-indigo-400">
+            <option value="skilled" selected>Skilled (Maia 1100)</option>
+            <option value="professional">Professional (Maia 1500)</option>
+            <option value="world_class">World Class (Maia 1900)</option>
+          </select>
+          <select id="timeControlSelect"
+            class="text-xs bg-slate-800 border border-slate-600 text-slate-100 rounded-lg px-2 py-1 focus:outline-none focus:border-sky-400">
+            <option value="0">Untimed</option>
+            <option value="180">3 min</option>
+            <option value="300" selected>5 min</option>
+            <option value="600">10 min</option>
+          </select>
+        </div>
+        <div id="topClock"
+          class="clock px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200">05:00
+        </div>
+      </div>
+
+      <!-- Board + SVG Suggestion Arrow Overlay -->
+      <div class="board-wrap">
+        <div id="board" class="board" aria-label="Chess board"></div>
+        <svg id="arrowLayer" class="arrow-layer" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <defs>
+            <marker id="blueArrow" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
+              <polygon points="0 0, 4 2, 0 4" fill="rgba(56, 189, 248, 0.95)" />
+            </marker>
+          </defs>
+        </svg>
+      </div>
+
+      <!-- Bottom Clock (Player) -->
+      <div class="w-full max-w-[520px] flex items-center justify-between gap-2">
+        <span id="bottomLabel" class="text-xs font-semibold text-slate-300">You (White)</span>
+        <div id="bottomClock"
+          class="clock active px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200">
+          05:00</div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="w-full max-w-[520px] flex flex-wrap items-center justify-center gap-2 pt-1">
+        <button id="hintBtn"
+          class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 transition">Show
+          Hint</button>
+        <button id="reviewBtn"
+          class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 transition">Review
+          Game</button>
+        <button id="undoBtn"
+          class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 transition">Undo
+          Move</button>
+        <button id="resetBtn"
+          class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">New
+          Game</button>
+      </div>
+    </section>
+
+    <!-- Right Column: AI Coach Settings, Coach Feedback & Moves -->
+    <aside class="lg:col-span-5 w-full flex flex-col gap-4">
+      <!-- Collapsible AI Coach Settings -->
+      <div class="rounded-2xl bg-slate-800/90 border border-slate-700 overflow-hidden shadow-xl">
+        <button id="aiSettingsToggle"
+          class="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-slate-700/50 transition">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold uppercase tracking-wider text-slate-200">AI Coach Settings</span>
+            <span id="apiKeyStatusPill"
+              class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Offline
+              Mode</span>
+            <span id="maiaStatusPill"
+              class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 border border-slate-600">Maia
+              Idle</span>
+          </div>
+          <span id="aiSettingsChevron" class="text-xs text-slate-400 transition-transform">▼</span>
+        </button>
+        <div id="aiSettingsBody" class="hidden px-4 pb-4 pt-1 border-t border-slate-700/70 space-y-3">
+          <div>
+            <label for="apiBaseUrlInput" class="block text-xs font-semibold text-slate-300 mb-1">OpenAI-Compatible Base
+              URL</label>
+            <input id="apiBaseUrlInput" type="text" placeholder="https://api.groq.com/openai/v1" autocomplete="off"
+              class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-400" />
+          </div>
+          <div>
+            <label for="apiKeyInput" class="block text-xs font-semibold text-slate-300 mb-1">API Key (Groq or other
+              provider)</label>
+            <div class="flex gap-1.5">
+              <input id="apiKeyInput" type="password" placeholder="gsk_... or sk-..." autocomplete="off"
+                class="flex-1 min-w-0 text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-400" />
+              <button id="saveApiKeyBtn"
+                class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition">Save</button>
+              <button id="clearApiKeyBtn"
+                class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 transition">Clear</button>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Stored locally in your browser (<code>localStorage</code>) only.
+            </p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="modelInput" class="block text-xs font-semibold text-slate-300 mb-1">LLM Model</label>
+              <input id="modelInput" list="modelSuggestions" type="text" placeholder="openai/gpt-oss-20b"
+                autocomplete="off"
+                class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-400" />
+              <datalist id="modelSuggestions">
+                <option value="openai/gpt-oss-20b"></option>
+                <option value="openai/gpt-oss-120b"></option>
+                <option value="llama-3.3-70b-versatile"></option>
+                <option value="llama-3.1-8b-instant"></option>
+                <option value="gpt-4o-mini"></option>
+              </datalist>
+            </div>
+            <div>
+              <label for="styleSelect" class="block text-xs font-semibold text-slate-300 mb-1">AI Playing Style</label>
+              <select id="styleSelect"
+                class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2 py-1.5 focus:outline-none focus:border-sky-400">
+                <option value="Balanced & Educational" selected>Balanced &amp; Educational</option>
+                <option value="Aggressive & Tactical">Aggressive &amp; Tactical</option>
+                <option value="Solid & Positional">Solid &amp; Positional</option>
+                <option value="Creative & Varied">Creative &amp; Varied</option>
+              </select>
+            </div>
+          </div>
+          <!-- Voice TTS Settings -->
+          <div class="pt-2 border-t border-slate-700/70 space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="ttsEngineSelect" class="block text-xs font-semibold text-slate-300 mb-1">Voice Engine</label>
+                <select id="ttsEngineSelect"
+                  class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2 py-1.5 focus:outline-none focus:border-sky-400">
+                  <option value="orpheus" selected>Groq Orpheus (fallback: Browser)</option>
+                  <option value="browser">Browser TTS only</option>
+                </select>
+              </div>
+              <div>
+                <label for="ttsVoiceSelect" class="block text-xs font-semibold text-slate-300 mb-1">Orpheus Voice</label>
+                <select id="ttsVoiceSelect"
+                  class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2 py-1.5 focus:outline-none focus:border-sky-400">
+                  <option value="autumn" selected>autumn</option>
+                  <option value="diana">diana</option>
+                  <option value="hannah">hannah</option>
+                  <option value="austin">austin</option>
+                  <option value="daniel">daniel</option>
+                  <option value="troy">troy</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label for="groqTtsKeyInput" class="block text-xs font-semibold text-slate-300 mb-1">Groq TTS API Key
+                <span class="font-normal text-slate-400">(optional — uses main API key if blank)</span></label>
+              <input id="groqTtsKeyInput" type="password" placeholder="Optional override for Orpheus TTS"
+                autocomplete="off"
+                class="w-full text-xs bg-slate-900 border border-slate-600 text-slate-100 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-400" />
+            </div>
+            <div class="pt-2 border-t border-slate-700/70">
+              <div class="flex items-center justify-between gap-2">
+                <label for="maiaFileInput" class="text-xs font-semibold text-slate-300">Load Maia Model File <span
+                    class="font-normal text-slate-400">(for <code>file://</code>)</span></label>
+                <input id="maiaFileInput" type="file" accept=".onnx"
+                  class="text-[11px] text-slate-300 file:mr-2 file:px-2 file:py-1 file:rounded-lg file:border file:border-indigo-500/40 file:bg-indigo-500/20 file:text-indigo-200 file:text-[11px] file:font-semibold hover:file:bg-indigo-500/30 cursor-pointer" />
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">Auto-loads from <code>./models/</code> over <code>http://</code>. On <code>file://</code>, select the <code>.onnx</code> file once or run <code>python3 -m http.server 8000</code>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coach Feedback -->
+      <div class="rounded-2xl bg-slate-800/90 border border-slate-700 p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">Coach Feedback</h2>
+          <span id="coachBadge"
+            class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Ready</span>
+        </div>
+        <p id="coachText" class="text-sm leading-relaxed text-slate-100">
+          Live sparring is ready. Tap or drag any White piece to move. Add your Groq (or any OpenAI-compatible) API key
+          in AI Coach Settings above for dynamic Orpheus voice coaching and creative move variety!
+        </p>
+      </div>
+
+      <!-- Moves -->
+      <div class="rounded-2xl bg-slate-800/90 border border-slate-700 p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">Moves</h2>
+          <span id="materialText" class="text-xs text-slate-400">Material: Even</span>
+        </div>
+        <div id="moveList"
+          class="max-h-60 overflow-y-auto text-sm text-slate-200 grid grid-cols-2 gap-x-4 gap-y-1 pr-1">
+          <span class="text-slate-500 col-span-2">No moves yet.</span>
+        </div>
+      </div>
+
+      <!-- Quick Tips -->
+      <div class="rounded-2xl bg-slate-800/90 border border-slate-700 p-4 shadow-xl">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 mb-2">Quick Tips</h2>
+        <ul class="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
+          <li><strong>Hybrid AI:</strong> The local engine filters the top 3–5 legal moves so the LLM never hallucinates
+            an illegal move, while giving you real variety and coaching.</li>
+          <li><strong>Orpheus Voice:</strong> Uses Groq <code>canopylabs/orpheus-v1-english</code> when configured, and
+            automatically falls back to Chrome/browser TTS.</li>
+          <li><strong>Blue arrow:</strong> Stays visible for 2.5 seconds whenever a stronger candidate move was missed.
+          </li>
+          <li><strong>To castle:</strong> Tap or drag your King to the dashed-ring square (g1/c1 or g8/c8).</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Changelog Modal -->
+  <div id="changelogModal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-700/80">
+        <div>
+          <h2 class="text-base font-bold text-white">Changelog</h2>
+          <p class="text-xs text-slate-400">Current version: <span id="changelogVersionLabel" class="text-sky-300 font-semibold">v2.4.0</span></p>
+        </div>
+        <button id="closeChangelogBtn" type="button"
+          class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">Close</button>
+      </div>
+      <div id="changelogList" class="p-5 max-h-[65vh] overflow-y-auto space-y-4 text-xs text-slate-200"></div>
+    </div>
+  </div>
+
+  <script>
+    // Versioning & Changelog
+    const APP_VERSION = "v2.4.0";
+    const CHANGELOG = [
+      {
+        version: "v2.4.0",
+        date: "2026-12-25",
+        changes: [
+          "Integrated chess.js (v0.13.4) as the single source of truth for game rules, moves, FEN, SAN, undo, and all official game-over flags.",
+          "checkGameEnd() now uses chess.js directly for checkmate, stalemate, insufficient material, threefold repetition, and 50-move draw detection.",
+          "Kept Maia ONNX as primary move selector/evaluator and the lightweight JS candidate picker + LLM fallback route intact."
+        ]
+      },
+      {
+        version: "v2.3.0",
+        date: "2026-12-25",
+        changes: [
+          "Added automatic insufficient-material draw detection (K vs K, K+B vs K, K+N vs K, and same-color bishops K+B vs K+B).",
+          "Updated SoundFX to play local MP3 files from ./sounds/ (move-self.mp3, capture.mp3, castle.mp3, move-check.mp3, notify.mp3) with automatic Web Audio API fallback.",
+          "Added a natural random delay (0.7s–1.6s) before Maia replies on silent turns so moves don't happen instantaneously."
+        ]
+      },
+      {
+        version: "v2.2.1",
+        date: "2026-12-25",
+        changes: [
+          "Fixed Groq openai/gpt-oss-20b json_validate_failed (empty failed_generation) errors by retrying without response_format when JSON validation fails and extracting JSON from the response.",
+          "Skipped voice TTS requests whenever an LLM completion fails so error messages are never read aloud."
+        ]
+      },
+      {
+        version: "v2.2.0",
+        date: "2026-12-25",
+        changes: [
+          "Added selective Maia-driven coaching workflow: the AI now speaks up on notable moves (mistakes, blunders, or exceptionally good finds by either you or Maia).",
+          "On routine moves, Maia stays silent ~70% of the time (instant reply, no LLM/TTS call) or drops a short playful taunt ~30% of the time.",
+          "Added full game-scoped LLM comment memory (previous comments sent on every Maia LLM turn so the coach avoids repeating itself and remembers context). Cleared on New Game and trimmed on Undo.",
+          "Kept the existing JS engine + LLM fallback route completely intact."
+        ]
+      },
+      {
+        version: "v2.1.1",
+        date: "2026-12-25",
+        changes: [
+          "Changed AI move timing to proceed as soon as the speech response arrives (instead of waiting for audio playback to finish).",
+          "Added graceful file:// detection and a manual .onnx file loader in AI Coach Settings to avoid CORS fetch errors when opened without a local HTTP server."
+        ]
+      },
+      {
+        version: "v2.1.0",
+        date: "2026-12-25",
+        changes: [
+          "Added Maia ONNX neural engine (onnxruntime-web) with three selectable levels: Skilled (maia-1100.onnx, default), Professional (maia-1500.onnx), and World Class (maia-1900.onnx).",
+          "Updated LLM prompt in Maia mode so Maia picks the next move and the LLM focuses purely on coaching commentary.",
+          "Kept the original local JS engine + LLM move-selection route intact as a per-turn automatic fallback if Maia fails to load or respond.",
+          "Updated AI move timing to wait for voice coaching speech (Groq Orpheus or browser TTS fallback) to finish before playing the reply on the board."
+        ]
+      },
+      {
+        version: "v2.0.0",
+        date: "2026-12-25",
+        changes: [
+          "Replaced Google Gemini API with OpenAI-compatible Chat Completions API (Groq or any compatible provider).",
+          "Changed default LLM model to openai/gpt-oss-20b on Groq with editable Base URL and Model fields.",
+          "Added Groq Orpheus TTS (canopylabs/orpheus-v1-english, default voice: autumn, wav) with chunking for the 200-char limit and Chrome/browser TTS fallback.",
+          "Added version badge at the top of the page with an interactive changelog modal.",
+          "Removed K+R vs K drill completely from the game."
+        ]
+      },
+      {
+        version: "v1.0.0",
+        date: "Baseline",
+        changes: [
+          "Initial Chess Coach Studio HTML app with Gemini API coaching, browser TTS, Web Audio SFX, hints, undo, review, clocks, and K+R vs K drill."
+        ]
+      }
+    ];
+
+    // Core chess constants
+    const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const PIECE_VALUE = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 20000 };
+
+    // Solid filled Unicode chess glyphs for both sides
+    const PIECE_UNICODE = {
+      wK: "\u265A", wQ: "\u265B", wR: "\u265C", wB: "\u265D", wN: "\u265E", wP: "\u265F",
+      bK: "\u265A", bQ: "\u265B", bR: "\u265C", bB: "\u265D", bN: "\u265E", bP: "\u265F"
+    };
+
+    // Groq / OpenAI-Compatible AI Coach Settings (persisted in localStorage only)
+    const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
+    const DEFAULT_MODEL = "openai/gpt-oss-20b";
+    const GROQ_TTS_ENDPOINT = "https://api.groq.com/openai/v1/audio/speech";
+    const GROQ_TTS_MODEL = "canopylabs/orpheus-v1-english";
+
+    const STORAGE_KEY_BASE_URL = "chess_coach_openai_base_url";
+    const STORAGE_KEY_API = "chess_coach_openai_api_key";
+    const STORAGE_KEY_MODEL = "chess_coach_openai_model";
+    const STORAGE_KEY_STYLE = "chess_coach_openai_style";
+    const STORAGE_KEY_TTS_ENGINE = "chess_coach_tts_engine";
+    const STORAGE_KEY_TTS_VOICE = "chess_coach_tts_voice";
+    const STORAGE_KEY_GROQ_TTS_KEY = "chess_coach_groq_tts_key";
+    const STORAGE_KEY_MAIA_LEVEL = "chess_coach_maia_level";
+
+    const MAIA_LEVELS = {
+      skilled: { label: "Skilled", modelFile: "maia-1100.onnx", rating: 1100 },
+      professional: { label: "Professional", modelFile: "maia-1500.onnx", rating: 1500 },
+      world_class: { label: "World Class", modelFile: "maia-1900.onnx", rating: 1900 }
+    };
+
+    const AISettings = {
+      baseUrl: DEFAULT_BASE_URL,
+      apiKey: "",
+      model: DEFAULT_MODEL,
+      style: "Balanced & Educational",
+      ttsEngine: "orpheus",
+      ttsVoice: "autumn",
+      groqTtsKey: "",
+      maiaLevel: "skilled",
+      load() {
+        try {
+          this.baseUrl = (localStorage.getItem(STORAGE_KEY_BASE_URL) || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
+          this.apiKey = (localStorage.getItem(STORAGE_KEY_API) || "").trim();
+          this.model = (localStorage.getItem(STORAGE_KEY_MODEL) || DEFAULT_MODEL).trim();
+          this.style = localStorage.getItem(STORAGE_KEY_STYLE) || "Balanced & Educational";
+          this.ttsEngine = localStorage.getItem(STORAGE_KEY_TTS_ENGINE) || "orpheus";
+          this.ttsVoice = localStorage.getItem(STORAGE_KEY_TTS_VOICE) || "autumn";
+          this.groqTtsKey = (localStorage.getItem(STORAGE_KEY_GROQ_TTS_KEY) || "").trim();
+          const savedLevel = localStorage.getItem(STORAGE_KEY_MAIA_LEVEL) || "skilled";
+          this.maiaLevel = MAIA_LEVELS[savedLevel] ? savedLevel : "skilled";
+        } catch (e) {
+          // Ignore storage errors
+        }
+      },
+      saveMaiaLevel(level) {
+        this.maiaLevel = MAIA_LEVELS[level] ? level : "skilled";
+        try {
+          localStorage.setItem(STORAGE_KEY_MAIA_LEVEL, this.maiaLevel);
+        } catch (e) {
+          // Ignore storage errors
+        }
+      },
+      saveConnection(baseUrl, apiKey) {
+        this.baseUrl = (baseUrl || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
+        this.apiKey = (apiKey || "").trim();
+        try {
+          localStorage.setItem(STORAGE_KEY_BASE_URL, this.baseUrl);
+          if (this.apiKey) localStorage.setItem(STORAGE_KEY_API, this.apiKey);
+          else localStorage.removeItem(STORAGE_KEY_API);
+        } catch (e) {
+          // Ignore storage errors
+        }
+        this.updateUI();
+      },
+      savePrefs(model, style) {
+        this.model = (model || DEFAULT_MODEL).trim();
+        this.style = style || "Balanced & Educational";
+        try {
+          localStorage.setItem(STORAGE_KEY_MODEL, this.model);
+          localStorage.setItem(STORAGE_KEY_STYLE, this.style);
+        } catch (e) {
+          // Ignore storage errors
+        }
+      },
+      saveTtsPrefs(engine, voice, groqTtsKey) {
+        this.ttsEngine = engine || "orpheus";
+        this.ttsVoice = voice || "autumn";
+        this.groqTtsKey = (groqTtsKey || "").trim();
+        try {
+          localStorage.setItem(STORAGE_KEY_TTS_ENGINE, this.ttsEngine);
+          localStorage.setItem(STORAGE_KEY_TTS_VOICE, this.ttsVoice);
+          if (this.groqTtsKey) localStorage.setItem(STORAGE_KEY_GROQ_TTS_KEY, this.groqTtsKey);
+          else localStorage.removeItem(STORAGE_KEY_GROQ_TTS_KEY);
+        } catch (e) {
+          // Ignore storage errors
+        }
+      },
+      getEffectiveTtsKey() {
+        return this.groqTtsKey || this.apiKey;
+      },
+      getProviderLabel() {
+        try {
+          const host = new URL(this.baseUrl).hostname.toLowerCase();
+          if (host.includes("groq.com")) return "Groq";
+          if (host.includes("openai.com")) return "OpenAI";
+          if (host.includes("openrouter.ai")) return "OpenRouter";
+          if (host.includes("together.xyz")) return "Together";
+          if (host === "localhost" || host === "127.0.0.1") return "Local AI";
+          return "AI";
+        } catch (e) {
+          return "AI";
+        }
+      },
+      updateUI() {
+        const pill = document.getElementById("apiKeyStatusPill");
+        const baseInput = document.getElementById("apiBaseUrlInput");
+        const input = document.getElementById("apiKeyInput");
+        if (baseInput && document.activeElement !== baseInput) {
+          baseInput.value = this.baseUrl;
+        }
+        if (input && document.activeElement !== input) {
+          input.value = this.apiKey;
+        }
+        if (pill) {
+          if (this.apiKey) {
+            pill.textContent = `${this.getProviderLabel()} Active`;
+            pill.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+          } else {
+            pill.textContent = "Offline Mode";
+            pill.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+          }
+        }
+      }
+    };
+    AISettings.load();
+
+    // Sound Effects: local MP3 files in ./sounds/ with synthesized Web Audio fallback
+    const SoundFX = {
+      enabled: true,
+      ctx: null,
+      files: {
+        move: "./sounds/move-self.mp3",
+        capture: "./sounds/capture.mp3",
+        castle: "./sounds/castle.mp3",
+        check: "./sounds/move-check.mp3",
+        gameOver: "./sounds/notify.mp3"
+      },
+      cache: {},
+      missing: {},
+      ensureContext() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => { });
+          }
+        } catch (e) {
+          // Ignore audio init errors
+        }
+      },
+      playFile(key, fallbackFn) {
+        if (!this.enabled) return;
+        const src = this.files[key];
+        if (!src || this.missing[key]) {
+          fallbackFn();
+          return;
+        }
+        try {
+          let base = this.cache[key];
+          if (!base) {
+            base = new Audio(src);
+            base.preload = "auto";
+            base.addEventListener("error", () => { this.missing[key] = true; }, { once: true });
+            this.cache[key] = base;
+          }
+          const clone = base.cloneNode();
+          clone.currentTime = 0;
+          const p = clone.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(() => {
+              fallbackFn();
+            });
+          }
+        } catch (e) {
+          fallbackFn();
+        }
+      },
+      tone(freq, duration, type = "sine", volume = 0.12, delay = 0) {
+        if (!this.enabled) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(volume, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {
+          // Ignore playback errors
+        }
+      },
+      move() {
+        this.playFile("move", () => this.tone(320, 0.08, "triangle", 0.12, 0));
+      },
+      capture() {
+        this.playFile("capture", () => {
+          this.tone(190, 0.09, "sawtooth", 0.14, 0);
+          this.tone(120, 0.11, "triangle", 0.12, 0.03);
+        });
+      },
+      castle() {
+        this.playFile("castle", () => {
+          this.tone(360, 0.08, "triangle", 0.12, 0);
+          this.tone(480, 0.1, "triangle", 0.12, 0.08);
+        });
+      },
+      check() {
+        this.playFile("check", () => {
+          this.tone(660, 0.11, "square", 0.08, 0);
+          this.tone(880, 0.14, "square", 0.07, 0.09);
+        });
+      },
+      gameOver() {
+        this.playFile("gameOver", () => {
+          this.tone(523, 0.15, "triangle", 0.12, 0);
+          this.tone(392, 0.15, "triangle", 0.12, 0.14);
+          this.tone(262, 0.3, "triangle", 0.14, 0.28);
+        });
+      }
+    };
+
+    // Groq Orpheus TTS (primary) + Safe Browser SpeechSynthesis (fallback)
+    const VoiceCoach = {
+      enabled: true,
+      unlocked: false,
+      voice: null,
+      currentAudio: null,
+      currentUrl: null,
+      abortController: null,
+      requestSeq: 0,
+      init() {
+        try {
+          if (!("speechSynthesis" in window)) return;
+          const loadVoices = () => {
+            try {
+              const voices = window.speechSynthesis.getVoices() || [];
+              if (!voices.length) return;
+              this.voice =
+                voices.find(v => /google us english/i.test(v.name)) ||
+                voices.find(v => v.lang === "en-US") ||
+                voices.find(v => /^en/i.test(v.lang)) ||
+                voices[0];
+            } catch (e) {
+              // Ignore voice lookup errors
+            }
+          };
+          loadVoices();
+          if ("onvoiceschanged" in window.speechSynthesis) {
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+          }
+          const unlockHandler = () => {
+            if (this.unlocked) return;
+            this.unlocked = true;
+            try {
+              window.speechSynthesis.resume();
+              const silent = new SpeechSynthesisUtterance("");
+              silent.volume = 0;
+              window.speechSynthesis.speak(silent);
+            } catch (e) {
+              // Ignore unlock errors
+            }
+          };
+          document.addEventListener("pointerdown", unlockHandler, { once: true });
+          document.addEventListener("touchstart", unlockHandler, { once: true });
+          document.addEventListener("click", unlockHandler, { once: true });
+        } catch (e) {
+          // Completely safe fallback
+        }
+      },
+      cleanText(text) {
+        return String(text || "")
+          .replace(/O-O-O/g, "queenside castle")
+          .replace(/O-O/g, "kingside castle")
+          .replace(/~\+/g, "about plus ")
+          .replace(/\s+/g, " ")
+          .trim();
+      },
+      // Groq Orpheus enforces a 200-character limit per request; split cleanly on sentences/words
+      chunkText(text, maxLen = 195) {
+        const clean = this.cleanText(text);
+        if (!clean) return [];
+        if (clean.length <= maxLen) return [clean];
+        const chunks = [];
+        const sentences = clean.match(/[^.!?]+[.!?]*\s*/g) || [clean];
+        let current = "";
+        for (const s of sentences) {
+          const piece = s.trim();
+          if (!piece) continue;
+          if ((current + " " + piece).trim().length <= maxLen) {
+            current = (current + " " + piece).trim();
+          } else {
+            if (current) {
+              chunks.push(current);
+              current = "";
+            }
+            if (piece.length <= maxLen) {
+              current = piece;
+            } else {
+              const words = piece.split(/\s+/);
+              for (const w of words) {
+                if ((current + " " + w).trim().length <= maxLen) {
+                  current = (current + " " + w).trim();
+                } else {
+                  if (current) chunks.push(current);
+                  current = w.slice(0, maxLen);
+                }
+              }
+            }
+          }
+        }
+        if (current) chunks.push(current);
+        return chunks;
+      },
+      stop() {
+        this.requestSeq += 1;
+        if (this.abortController) {
+          try { this.abortController.abort(); } catch (e) { }
+          this.abortController = null;
+        }
+        if (this.currentAudio) {
+          try {
+            this.currentAudio.pause();
+            this.currentAudio.src = "";
+          } catch (e) { }
+          this.currentAudio = null;
+        }
+        if (this.currentUrl) {
+          try { URL.revokeObjectURL(this.currentUrl); } catch (e) { }
+          this.currentUrl = null;
+        }
+        try {
+          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        } catch (e) {
+          // Ignore stop errors
+        }
+      },
+      async fetchOrpheusWav(chunk, apiKey, voice, signal) {
+        const res = await fetch(GROQ_TTS_ENDPOINT, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json"
+          },
+          signal,
+          body: JSON.stringify({
+            model: GROQ_TTS_MODEL,
+            voice: voice || "autumn",
+            response_format: "wav",
+            input: chunk
+          })
+        });
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson?.error?.message) detail = errJson.error.message;
+          } catch (e) { }
+          throw new Error(detail);
+        }
+        return await res.blob();
+      },
+      playBlob(blob, seq) {
+        return new Promise((resolve, reject) => {
+          if (seq !== this.requestSeq) {
+            resolve();
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const audio = new Audio(url);
+          this.currentAudio = audio;
+          this.currentUrl = url;
+          const cleanup = () => {
+            if (this.currentAudio === audio) this.currentAudio = null;
+            if (this.currentUrl === url) this.currentUrl = null;
+            try { URL.revokeObjectURL(url); } catch (e) { }
+          };
+          audio.onended = () => {
+            cleanup();
+            resolve();
+          };
+          audio.onerror = () => {
+            cleanup();
+            reject(new Error("Audio playback failed"));
+          };
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch((err) => {
+              cleanup();
+              reject(err);
+            });
+          }
+        });
+      },
+      async speak(text, isTest = false) {
+        if (!this.enabled && !isTest) return;
+        this.stop();
+        const seq = this.requestSeq;
+        const clean = this.cleanText(text);
+        if (!clean) return;
+
+        const ttsKey = AISettings.getEffectiveTtsKey();
+        const useOrpheus = AISettings.ttsEngine === "orpheus" && !!ttsKey;
+
+        if (useOrpheus) {
+          const chunks = this.chunkText(clean, 195);
+          const controller = new AbortController();
+          this.abortController = controller;
+          if (isTest) {
+            setCoach(`Testing Groq Orpheus voice (${AISettings.ttsVoice})...`, "Testing...", "sky", false);
+          }
+          try {
+            // Wait for the FIRST speech response to come back, then play audio asynchronously
+            const firstBlob = await this.fetchOrpheusWav(chunks[0], ttsKey, AISettings.ttsVoice, controller.signal);
+            if (seq !== this.requestSeq) return;
+
+            if (isTest) {
+              setCoach(`Groq Orpheus voice is active (${AISettings.ttsVoice} • ${GROQ_TTS_MODEL})!`, "Orpheus Active", "emerald", false);
+            }
+
+            // Start playback and fetch/play any remaining chunks in the background
+            (async () => {
+              try {
+                await this.playBlob(firstBlob, seq);
+                for (let i = 1; i < chunks.length; i++) {
+                  if (seq !== this.requestSeq) return;
+                  const wavBlob = await this.fetchOrpheusWav(chunks[i], ttsKey, AISettings.ttsVoice, controller.signal);
+                  if (seq !== this.requestSeq) return;
+                  await this.playBlob(wavBlob, seq);
+                }
+              } catch (playErr) {
+                if (seq === this.requestSeq && !(playErr && playErr.name === "AbortError")) {
+                  console.warn("Orpheus playback error:", playErr);
+                }
+              } finally {
+                if (this.abortController === controller) this.abortController = null;
+              }
+            })();
+            return;
+          } catch (err) {
+            if (this.abortController === controller) this.abortController = null;
+            if (seq !== this.requestSeq || (err && err.name === "AbortError")) return;
+            console.warn("Groq Orpheus TTS failed, falling back to browser TTS:", err);
+            if (isTest) {
+              setCoach(`Groq Orpheus failed (${err.message || "error"}). Falling back to browser TTS...`, "Fallback TTS", "amber", false);
+            }
+          }
+        } else if (isTest && AISettings.ttsEngine === "orpheus" && !ttsKey) {
+          setCoach("No Groq API key set — testing Chrome/browser TTS fallback.", "Browser TTS", "amber", false);
+        }
+
+        // Fallback TTS starts immediately without blocking the AI move on playback duration
+        this.speakBrowserFallback(clean, isTest, seq);
+      },
+      speakBrowserFallback(clean, isTest = false, seq = this.requestSeq) {
+        return new Promise((resolve) => {
+          try {
+            if (seq !== this.requestSeq) { resolve(); return; }
+            if (typeof window === "undefined" || !("speechSynthesis" in window) || !window.speechSynthesis) {
+              if (isTest) {
+                setCoach("SpeechSynthesis is not available in this browser or WebView. Open the HTML file directly in Chrome or Safari for voice coaching.", "Voice Unavailable", "rose", false);
+              }
+              resolve();
+              return;
+            }
+
+            const synth = window.speechSynthesis;
+            const voices = synth.getVoices ? (synth.getVoices() || []) : [];
+
+            if (isTest) {
+              setCoach(`Testing browser TTS fallback... (voices loaded: ${voices.length}, speaking: ${synth.speaking}, paused: ${synth.paused})`, "Testing...", "sky", false);
+            }
+
+            if (synth.speaking || synth.pending) {
+              synth.cancel();
+            }
+            if (synth.paused) {
+              synth.resume();
+            }
+
+            const utter = new SpeechSynthesisUtterance(clean);
+            if (this.voice) utter.voice = this.voice;
+            utter.lang = (this.voice && this.voice.lang) || "en-US";
+            utter.rate = 1.0;
+            utter.pitch = 1.0;
+
+            let settled = false;
+            const finish = () => {
+              if (settled) return;
+              settled = true;
+              if (diagTimer) clearTimeout(diagTimer);
+              if (safetyTimer) clearTimeout(safetyTimer);
+              resolve();
+            };
+
+            let started = false;
+            const diagTimer = isTest ? setTimeout(() => {
+              if (!started && seq === this.requestSeq) {
+                const voiceCount = (synth.getVoices ? (synth.getVoices() || []) : []).length;
+                const reason = voiceCount === 0
+                  ? "0 system voices are exposed to this browser/frame."
+                  : "SpeechSynthesis audio was blocked by the browser.";
+                setCoach(`Voice diagnostic: ${reason} Open this HTML file directly in Chrome to hear spoken coaching.`, "Voice Blocked", "rose", false);
+                finish();
+              }
+            }, 1200) : null;
+
+            // Safety timeout so a stalled browser TTS never permanently blocks the AI move
+            const safetyTimer = setTimeout(finish, Math.max(4000, Math.min(20000, clean.length * 110 + 3000)));
+
+            utter.onerror = (ev) => {
+              if (isTest && seq === this.requestSeq) {
+                setCoach(`Voice error (${ev.error || "blocked"}).`, "Voice Blocked", "rose", false);
+              }
+              finish();
+            };
+            utter.onend = () => finish();
+            utter.onstart = () => {
+              started = true;
+              if (diagTimer) clearTimeout(diagTimer);
+              if (isTest && seq === this.requestSeq) {
+                const name = this.voice ? this.voice.name : "default voice";
+                setCoach(`Browser TTS fallback is active using ${name}!`, "Voice Active", "emerald", false);
+              }
+            };
+            synth.speak(utter);
+          } catch (e) {
+            if (isTest) {
+              setCoach(`Voice playback failed: ${e.message || "unknown error"}.`, "Voice Blocked", "rose", false);
+            }
+            resolve();
+          }
+        });
+      }
+    };
+    VoiceCoach.init();
+
+    // =========================================================================
+    // Maia ONNX Neural Engine (LC0 112-plane input, 1858 policy + 3 WDL output)
+    // =========================================================================
+    const ORT_CDN_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js";
+    const ORT_WASM_PATHS = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+
+    const LC0_POLICY_MAP = (() => {
+      const map = new Map();
+      let idx = 0;
+      const isQueenOrKnight = (fr, ff, tr, tf) => {
+        if (fr === tr && ff === tf) return false;
+        const dr = Math.abs(tr - fr);
+        const df = Math.abs(tf - ff);
+        return fr === tr || ff === tf || dr === df || (dr === 2 && df === 1) || (dr === 1 && df === 2);
+      };
+      for (let fr = 0; fr < 8; fr++) {
+        for (let ff = 0; ff < 8; ff++) {
+          for (let tr = 0; tr < 8; tr++) {
+            for (let tf = 0; tf < 8; tf++) {
+              if (isQueenOrKnight(fr, ff, tr, tf)) {
+                map.set(`${FILES[ff]}${fr + 1}${FILES[tf]}${tr + 1}`, idx++);
+              }
+            }
+          }
+        }
+      }
+      // Underpromotions (rank 7 -> 8)
+      for (let ff = 0; ff < 8; ff++) {
+        for (const df of [-1, 0, 1]) {
+          const tf = ff + df;
+          if (tf >= 0 && tf < 8) {
+            for (const promo of ["n", "b", "r"]) {
+              map.set(`${FILES[ff]}7${FILES[tf]}8${promo}`, idx++);
+            }
+          }
+        }
+      }
+      return map;
+    })();
+
+    const MaiaEngine = {
+      ortLoadPromise: null,
+      sessions: {},
+      status: "idle", // idle | loading | ready | fallback
+      lastError: "",
+
+      setStatus(status, label, color = "slate") {
+        this.status = status;
+        const pill = document.getElementById("maiaStatusPill");
+        if (!pill) return;
+        pill.textContent = label;
+        const styles = {
+          slate: "bg-slate-700 text-slate-300 border-slate-600",
+          sky: "bg-sky-500/20 text-sky-300 border-sky-500/30",
+          emerald: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+          amber: "bg-amber-500/20 text-amber-300 border-amber-500/30"
+        };
+        pill.className = `text-[10px] font-semibold px-2 py-0.5 rounded-full border ${styles[color] || styles.slate}`;
+      },
+
+      ensureOrtLoaded() {
+        if (window.ort && typeof window.ort.InferenceSession !== "undefined") {
+          window.ort.env.wasm.wasmPaths = ORT_WASM_PATHS;
+          return Promise.resolve(window.ort);
+        }
+        if (this.ortLoadPromise) return this.ortLoadPromise;
+        this.ortLoadPromise = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = ORT_CDN_URL;
+          script.async = true;
+          const timer = setTimeout(() => {
+            this.ortLoadPromise = null;
+            reject(new Error("onnxruntime-web load timeout"));
+          }, 12000);
+          script.onload = () => {
+            clearTimeout(timer);
+            if (window.ort && window.ort.InferenceSession) {
+              window.ort.env.wasm.wasmPaths = ORT_WASM_PATHS;
+              resolve(window.ort);
+            } else {
+              this.ortLoadPromise = null;
+              reject(new Error("onnxruntime-web missing InferenceSession"));
+            }
+          };
+          script.onerror = () => {
+            clearTimeout(timer);
+            this.ortLoadPromise = null;
+            reject(new Error("Failed to load onnxruntime-web"));
+          };
+          document.head.appendChild(script);
+        });
+        return this.ortLoadPromise;
+      },
+
+      async loadFromFile(file, levelKey) {
+        const cfg = MAIA_LEVELS[levelKey] || MAIA_LEVELS.skilled;
+        this.setStatus("loading", `Maia ${cfg.rating}...`, "sky");
+        const ort = await this.ensureOrtLoaded();
+        const modelBuf = await file.arrayBuffer();
+        const session = await ort.InferenceSession.create(modelBuf, {
+          executionProviders: ["wasm"]
+        });
+        this.sessions[levelKey] = session;
+        this.lastError = "";
+        this.setStatus("ready", `Maia ${cfg.rating}`, "emerald");
+        return session;
+      },
+
+      async getSession(levelKey) {
+        const cfg = MAIA_LEVELS[levelKey] || MAIA_LEVELS.skilled;
+        if (this.sessions[levelKey]) {
+          this.setStatus("ready", `Maia ${cfg.rating}`, "emerald");
+          return this.sessions[levelKey];
+        }
+        if (window.location.protocol === "file:") {
+          throw new Error("Blocked by browser CORS on file:// — run a local server (python3 -m http.server 8000) or load the .onnx file in AI Coach Settings");
+        }
+        this.setStatus("loading", `Maia ${cfg.rating}...`, "sky");
+        const ort = await this.ensureOrtLoaded();
+        const url = `./models/${cfg.modelFile}`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          throw new Error(`Could not fetch ${url} (HTTP ${res.status})`);
+        }
+        const modelBuf = await res.arrayBuffer();
+        const session = await ort.InferenceSession.create(modelBuf, {
+          executionProviders: ["wasm"]
+        });
+        this.sessions[levelKey] = session;
+        this.lastError = "";
+        this.setStatus("ready", `Maia ${cfg.rating}`, "emerald");
+        return session;
+      },
+
+      boardKey(board, sideToMove) {
+        let s = sideToMove;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            s += board[r][c] || ".";
+          }
+        }
+        return s;
+      },
+
+      encodePlanes(currentBoard, sideToMove, castling, history) {
+        const data = new Float32Array(112 * 64);
+        const oppColor = sideToMove === "w" ? "b" : "w";
+        const pieceOrder = ["P", "N", "B", "R", "Q", "K"];
+        const flipRank = sideToMove === "b";
+
+        // Gather up to 8 snapshots (index 0 = current position)
+        const frames = [currentBoard];
+        for (let i = history.length - 1; i >= 0 && frames.length < 8; i--) {
+          frames.push(history[i].snap.board);
+        }
+
+        // Count occurrences for repetition plane
+        const counts = new Map();
+        for (let i = 0; i < history.length; i++) {
+          const k = this.boardKey(history[i].snap.board, history[i].snap.turn);
+          counts.set(k, (counts.get(k) || 0) + 1);
+        }
+        const curKey = this.boardKey(currentBoard, sideToMove);
+        counts.set(curKey, (counts.get(curKey) || 0) + 1);
+
+        for (let h = 0; h < frames.length; h++) {
+          const b = frames[h];
+          const basePlane = h * 13;
+          for (let r = 0; r < 8; r++) {
+            const lc0Rank = flipRank ? r : 7 - r;
+            for (let c = 0; c < 8; c++) {
+              const p = b[r][c];
+              if (!p) continue;
+              const typeIdx = pieceOrder.indexOf(p[1]);
+              if (typeIdx === -1) continue;
+              const planeOffset = (p[0] === sideToMove ? 0 : 6) + typeIdx;
+              data[(basePlane + planeOffset) * 64 + lc0Rank * 8 + c] = 1.0;
+            }
+          }
+          // Repetition plane
+          const turnForFrame = h === 0 ? sideToMove : history[history.length - h].snap.turn;
+          const fk = this.boardKey(b, turnForFrame);
+          if ((counts.get(fk) || 0) >= 2) {
+            const repPlane = (basePlane + 12) * 64;
+            for (let i = 0; i < 64; i++) data[repPlane + i] = 1.0;
+          }
+        }
+
+        // Planes 104-107: castling rights (our Q, our K, opp Q, opp K)
+        const fillPlane = (planeIdx, val) => {
+          const off = planeIdx * 64;
+          for (let i = 0; i < 64; i++) data[off + i] = val;
+        };
+        fillPlane(104, castling[sideToMove + "Q"] ? 1.0 : 0.0);
+        fillPlane(105, castling[sideToMove + "K"] ? 1.0 : 0.0);
+        fillPlane(106, castling[oppColor + "Q"] ? 1.0 : 0.0);
+        fillPlane(107, castling[oppColor + "K"] ? 1.0 : 0.0);
+        // Plane 108: side to move (1.0 if Black to move in canonical LC0 encoding)
+        fillPlane(108, sideToMove === "b" ? 1.0 : 0.0);
+        // Plane 109: rule50 counter (0 for simplicity)
+        fillPlane(109, 0.0);
+        // Plane 110: all zeros
+        // Plane 111: all ones
+        fillPlane(111, 1.0);
+
+        return data;
+      },
+
+      moveToPolicyIndex(move, sideToMove) {
+        const flip = sideToMove === "b";
+        const fr = flip ? move.from[0] : 7 - move.from[0];
+        const ff = move.from[1];
+        const tr = flip ? move.to[0] : 7 - move.to[0];
+        const tf = move.to[1];
+        const uci = `${FILES[ff]}${fr + 1}${FILES[tf]}${tr + 1}`;
+        const idx = LC0_POLICY_MAP.get(uci);
+        return typeof idx === "number" ? idx : -1;
+      },
+
+      async evaluatePosition(board, sideToMove, castling, enPassant, history, levelKey) {
+        const cfg = MAIA_LEVELS[levelKey] || MAIA_LEVELS.skilled;
+        try {
+          const legalMoves = getLegalMoves(board, sideToMove, castling, enPassant);
+          if (!legalMoves.length) return null;
+
+          const session = await this.getSession(levelKey);
+          const ort = window.ort;
+          const planes = this.encodePlanes(board, sideToMove, castling, history);
+          const inputTensor = new ort.Tensor("float32", planes, [1, 112, 8, 8]);
+          const outputs = await session.run({ "/input/planes": inputTensor });
+
+          const policyData = outputs["/output/policy"]?.data;
+          if (!policyData || policyData.length < 1858) {
+            throw new Error("Invalid Maia policy output");
+          }
+
+          const scored = [];
+          for (const m of legalMoves) {
+            const pIdx = this.moveToPolicyIndex(m, sideToMove);
+            const logit = pIdx >= 0 ? policyData[pIdx] : -1e9;
+            const after = applyMoveToPosition(board, castling, enPassant, m);
+            const san = toAlgebraic(board, m, after, sideToMove);
+            scored.push({ move: m, san, from: squareName(m.from), to: squareName(m.to), logit });
+          }
+
+          scored.sort((a, b) => b.logit - a.logit);
+          if (!scored.length || scored[0].logit <= -1e8) {
+            throw new Error("Maia could not score any legal move");
+          }
+
+          // Softmax over legal moves for readable percentages
+          const maxLogit = scored[0].logit;
+          const exps = scored.map(s => Math.exp(s.logit - maxLogit));
+          const sumExp = exps.reduce((a, b) => a + b, 0) || 1;
+          for (let i = 0; i < scored.length; i++) {
+            scored[i].prob = exps[i] / sumExp;
+          }
+
+          // Optional WDL head (win, draw, loss from side-to-move perspective)
+          let wdl = null;
+          let winProb = null;
+          const wdlData = outputs["/output/wdl"]?.data;
+          if (wdlData && wdlData.length >= 3) {
+            wdl = {
+              win: Number(wdlData[0]),
+              draw: Number(wdlData[1]),
+              loss: Number(wdlData[2])
+            };
+            winProb = wdl.win + 0.5 * wdl.draw;
+          }
+
+          return {
+            chosen: scored[0],
+            scored,
+            top: scored.slice(0, 3),
+            wdl,
+            winProb,
+            levelLabel: cfg.label,
+            rating: cfg.rating
+          };
+        } catch (err) {
+          this.lastError = err && err.message ? err.message : String(err);
+          this.setStatus("fallback", "Maia Fallback", "amber");
+          console.warn("Maia unavailable on this turn, triggering fallback route:", err);
+          return null;
+        }
+      },
+
+      async pickMove(board, sideToMove, castling, enPassant, history, levelKey) {
+        return await this.evaluatePosition(board, sideToMove, castling, enPassant, history, levelKey);
+      }
+    };
+
+    // Game state (backed by chess.js when loaded)
+    const state = {
+      chess: null,
+      board: [],
+      turn: "w",
+      playerColor: "w",
+      castling: { wK: true, wQ: true, bK: true, bQ: true },
+      enPassant: null,
+      selected: null,
+      legalMoves: [],
+      lastMove: null,
+      arrowMove: null,
+      history: [],
+      coachNotes: [],
+      llmComments: [],
+      gameOver: false,
+      flaggedColor: null,
+      timeControl: 300,
+      clocks: { w: 300, b: 300 },
+      timerId: null,
+      dragFrom: null,
+      aiBusy: false,
+      pendingAiTimer: null
+    };
+
+    function cloneBoard(b) {
+      return b.map(row => row.slice());
+    }
+
+    function cloneCastling(c) {
+      return { wK: c.wK, wQ: c.wQ, bK: c.bK, bQ: c.bQ };
+    }
+
+    function squareName([r, c]) {
+      return FILES[c] + (8 - r);
+    }
+
+    function sqToRC(sq) {
+      return [8 - parseInt(sq[1], 10), FILES.indexOf(sq[0])];
+    }
+
+    function syncStateFromChess() {
+      if (!state.chess) return;
+      const fen = state.chess.fen();
+      const [placement, turn, castlingStr, epStr] = fen.split(" ");
+      const rows = placement.split("/");
+      const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      for (let r = 0; r < 8; r++) {
+        let c = 0;
+        for (const ch of rows[r]) {
+          if (/\d/.test(ch)) {
+            c += parseInt(ch, 10);
+          } else {
+            const color = ch === ch.toUpperCase() ? "w" : "b";
+            board[r][c] = color + ch.toUpperCase();
+            c++;
+          }
+        }
+      }
+      state.board = board;
+      state.turn = turn || "w";
+      state.castling = {
+        wK: castlingStr ? castlingStr.includes("K") : false,
+        wQ: castlingStr ? castlingStr.includes("Q") : false,
+        bK: castlingStr ? castlingStr.includes("k") : false,
+        bQ: castlingStr ? castlingStr.includes("q") : false
+      };
+      state.enPassant = (epStr && epStr !== "-") ? sqToRC(epStr) : null;
+    }
+
+    function loadFEN(fen) {
+      if (typeof window.Chess === "function") {
+        state.chess = new window.Chess(fen);
+        syncStateFromChess();
+      } else {
+        state.chess = null;
+        const [placement, turn, castlingStr, epStr] = fen.split(" ");
+        const rows = placement.split("/");
+        const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+        for (let r = 0; r < 8; r++) {
+          let c = 0;
+          for (const ch of rows[r]) {
+            if (/\d/.test(ch)) {
+              c += parseInt(ch, 10);
+            } else {
+              const color = ch === ch.toUpperCase() ? "w" : "b";
+              board[r][c] = color + ch.toUpperCase();
+              c++;
+            }
+          }
+        }
+        state.board = board;
+        state.turn = turn || "w";
+        state.castling = {
+          wK: castlingStr ? castlingStr.includes("K") : false,
+          wQ: castlingStr ? castlingStr.includes("Q") : false,
+          bK: castlingStr ? castlingStr.includes("k") : false,
+          bQ: castlingStr ? castlingStr.includes("q") : false
+        };
+        state.enPassant = (epStr && epStr !== "-") ? sqToRC(epStr) : null;
+      }
+      state.selected = null;
+      state.legalMoves = [];
+      state.lastMove = null;
+      state.arrowMove = null;
+      state.gameOver = false;
+      state.flaggedColor = null;
+      state.dragFrom = null;
+      state.aiBusy = false;
+      if (state.pendingAiTimer) {
+        clearTimeout(state.pendingAiTimer);
+        state.pendingAiTimer = null;
+      }
+    }
+
+    function exportFEN() {
+      const rows = [];
+      for (let r = 0; r < 8; r++) {
+        let row = "";
+        let empty = 0;
+        for (let c = 0; c < 8; c++) {
+          const p = state.board[r][c];
+          if (!p) {
+            empty++;
+          } else {
+            if (empty > 0) { row += empty; empty = 0; }
+            row += p[0] === "w" ? p[1].toUpperCase() : p[1].toLowerCase();
+          }
+        }
+        if (empty > 0) row += empty;
+        rows.push(row);
+      }
+      let cast = "";
+      if (state.castling.wK) cast += "K";
+      if (state.castling.wQ) cast += "Q";
+      if (state.castling.bK) cast += "k";
+      if (state.castling.bQ) cast += "q";
+      if (!cast) cast = "-";
+      const ep = state.enPassant ? squareName(state.enPassant) : "-";
+      const fullMove = Math.floor(state.history.length / 2) + 1;
+      return `${rows.join("/")} ${state.turn} ${cast} ${ep} 0 ${fullMove}`;
+    }
+
+    function formatMoveHistory() {
+      if (!state.history.length) return "(none yet)";
+      const parts = [];
+      for (let i = 0; i < state.history.length; i += 2) {
+        const num = Math.floor(i / 2) + 1;
+        const w = state.history[i]?.san || "";
+        const b = state.history[i + 1]?.san || "";
+        parts.push(b ? `${num}. ${w} ${b}` : `${num}. ${w}`);
+      }
+      return parts.join(" ");
+    }
+
+    function inside(r, c) {
+      return r >= 0 && r < 8 && c >= 0 && c < 8;
+    }
+
+    function findKing(board, color) {
+      const target = color + "K";
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (board[r][c] === target) return [r, c];
+        }
+      }
+      return null;
+    }
+
+    function isAttacked(board, r, c, byColor) {
+      const pawnDir = byColor === "w" ? 1 : -1;
+      for (const dc of [-1, 1]) {
+        const pr = r + pawnDir, pc = c + dc;
+        if (inside(pr, pc) && board[pr][pc] === byColor + "P") return true;
+      }
+      const knightD = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+      for (const [dr, dc] of knightD) {
+        const nr = r + dr, nc = c + dc;
+        if (inside(nr, nc) && board[nr][nc] === byColor + "N") return true;
+      }
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const kr = r + dr, kc = c + dc;
+          if (inside(kr, kc) && board[kr][kc] === byColor + "K") return true;
+        }
+      }
+      const ortho = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      for (const [dr, dc] of ortho) {
+        let nr = r + dr, nc = c + dc;
+        while (inside(nr, nc)) {
+          const p = board[nr][nc];
+          if (p) {
+            if (p[0] === byColor && (p[1] === "R" || p[1] === "Q")) return true;
+            break;
+          }
+          nr += dr; nc += dc;
+        }
+      }
+      const diag = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+      for (const [dr, dc] of diag) {
+        let nr = r + dr, nc = c + dc;
+        while (inside(nr, nc)) {
+          const p = board[nr][nc];
+          if (p) {
+            if (p[0] === byColor && (p[1] === "B" || p[1] === "Q")) return true;
+            break;
+          }
+          nr += dr; nc += dc;
+        }
+      }
+      return false;
+    }
+
+    function isInCheck(board, color) {
+      const k = findKing(board, color);
+      if (!k) return false;
+      return isAttacked(board, k[0], k[1], color === "w" ? "b" : "w");
+    }
+
+    function generatePseudoMoves(board, r, c, castling, enPassant) {
+      const p = board[r][c];
+      if (!p) return [];
+      const color = p[0];
+      const type = p[1];
+      const enemy = color === "w" ? "b" : "w";
+      const moves = [];
+
+      if (type === "P") {
+        const dir = color === "w" ? -1 : 1;
+        const startRow = color === "w" ? 6 : 1;
+        if (inside(r + dir, c) && !board[r + dir][c]) {
+          moves.push({ from: [r, c], to: [r + dir, c] });
+          if (r === startRow && !board[r + 2 * dir][c]) {
+            moves.push({ from: [r, c], to: [r + 2 * dir, c], doublePawn: true });
+          }
+        }
+        for (const dc of [-1, 1]) {
+          const nr = r + dir, nc = c + dc;
+          if (!inside(nr, nc)) continue;
+          if (board[nr][nc] && board[nr][nc][0] === enemy) {
+            moves.push({ from: [r, c], to: [nr, nc] });
+          } else if (enPassant && enPassant[0] === nr && enPassant[1] === nc) {
+            moves.push({ from: [r, c], to: [nr, nc], isEnPassant: true });
+          }
+        }
+      } else if (type === "N") {
+        const d = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+        for (const [dr, dc] of d) {
+          const nr = r + dr, nc = c + dc;
+          if (inside(nr, nc) && (!board[nr][nc] || board[nr][nc][0] === enemy)) {
+            moves.push({ from: [r, c], to: [nr, nc] });
+          }
+        }
+      } else if (type === "K") {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (!dr && !dc) continue;
+            const nr = r + dr, nc = c + dc;
+            if (inside(nr, nc) && (!board[nr][nc] || board[nr][nc][0] === enemy)) {
+              moves.push({ from: [r, c], to: [nr, nc] });
+            }
+          }
+        }
+        const homeRow = color === "w" ? 7 : 0;
+        if (r === homeRow && c === 4 && !isInCheck(board, color)) {
+          if (castling[color + "K"] &&
+            board[homeRow][7] === color + "R" &&
+            !board[homeRow][5] && !board[homeRow][6] &&
+            !isAttacked(board, homeRow, 5, enemy) &&
+            !isAttacked(board, homeRow, 6, enemy)) {
+            moves.push({ from: [homeRow, 4], to: [homeRow, 6], castle: "K" });
+          }
+          if (castling[color + "Q"] &&
+            board[homeRow][0] === color + "R" &&
+            !board[homeRow][1] && !board[homeRow][2] && !board[homeRow][3] &&
+            !isAttacked(board, homeRow, 3, enemy) &&
+            !isAttacked(board, homeRow, 2, enemy)) {
+            moves.push({ from: [homeRow, 4], to: [homeRow, 2], castle: "Q" });
+          }
+        }
+      } else {
+        const dirs = [];
+        if (type === "R" || type === "Q") dirs.push([-1, 0], [1, 0], [0, -1], [0, 1]);
+        if (type === "B" || type === "Q") dirs.push([-1, -1], [-1, 1], [1, -1], [1, 1]);
+        for (const [dr, dc] of dirs) {
+          let nr = r + dr, nc = c + dc;
+          while (inside(nr, nc)) {
+            const t = board[nr][nc];
+            if (!t) {
+              moves.push({ from: [r, c], to: [nr, nc] });
+            } else {
+              if (t[0] === enemy) moves.push({ from: [r, c], to: [nr, nc] });
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+      }
+      return moves;
+    }
+
+    function applyMoveToPosition(board, castling, enPassant, move) {
+      const next = cloneBoard(board);
+      const nextCast = cloneCastling(castling);
+      const [fr, fc] = move.from;
+      const [tr, tc] = move.to;
+      const piece = next[fr][fc];
+      const color = piece[0];
+      const type = piece[1];
+
+      next[fr][fc] = null;
+
+      if (move.isEnPassant) {
+        next[fr][tc] = null;
+      }
+
+      if (move.castle === "K") {
+        next[fr][5] = color + "R";
+        next[fr][7] = null;
+      } else if (move.castle === "Q") {
+        next[fr][3] = color + "R";
+        next[fr][0] = null;
+      }
+
+      if (type === "P" && (tr === 0 || tr === 7)) {
+        next[tr][tc] = color + "Q";
+      } else {
+        next[tr][tc] = piece;
+      }
+
+      if (type === "K") {
+        nextCast[color + "K"] = false;
+        nextCast[color + "Q"] = false;
+      }
+      if ((fr === 7 && fc === 0) || (tr === 7 && tc === 0)) nextCast.wQ = false;
+      if ((fr === 7 && fc === 7) || (tr === 7 && tc === 7)) nextCast.wK = false;
+      if ((fr === 0 && fc === 0) || (tr === 0 && tc === 0)) nextCast.bQ = false;
+      if ((fr === 0 && fc === 7) || (tr === 0 && tc === 7)) nextCast.bK = false;
+
+      let nextEP = null;
+      if (move.doublePawn) {
+        nextEP = [(fr + tr) / 2, fc];
+      }
+
+      return { board: next, castling: nextCast, enPassant: nextEP };
+    }
+
+    function getLegalMoves(board, color, castling, enPassant) {
+      const legal = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (!p || p[0] !== color) continue;
+          for (const m of generatePseudoMoves(board, r, c, castling, enPassant)) {
+            const res = applyMoveToPosition(board, castling, enPassant, m);
+            if (!isInCheck(res.board, color)) legal.push(m);
+          }
+        }
+      }
+      return legal;
+    }
+
+    function evaluateBoard(board) {
+      let score = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (!p) continue;
+          let val = PIECE_VALUE[p[1]] || 0;
+          if ((r === 3 || r === 4) && (c === 3 || c === 4)) val += 22;
+          else if (r >= 2 && r <= 5 && c >= 2 && c <= 5) val += 8;
+          if (p[1] === "K" && (c === 6 || c === 2) && (r === 0 || r === 7)) val += 25;
+          score += p[0] === "w" ? val : -val;
+        }
+      }
+      return score;
+    }
+
+    // Ranks all legal moves and returns the top N candidates with SAN, squares, and eval score
+    function getTopCandidateMoves(board, color, castling, enPassant, limit = 5) {
+      const moves = getLegalMoves(board, color, castling, enPassant);
+      if (!moves.length) return [];
+      const opp = color === "w" ? "b" : "w";
+      const scored = [];
+
+      for (const m of moves) {
+        const res = applyMoveToPosition(board, castling, enPassant, m);
+        const oppMoves = getLegalMoves(res.board, opp, res.castling, res.enPassant);
+        let score;
+        if (oppMoves.length === 0) {
+          score = isInCheck(res.board, opp) ? 99999 : 0;
+        } else {
+          let worstAfterReply = Infinity;
+          for (const om of oppMoves) {
+            const res2 = applyMoveToPosition(res.board, res.castling, res.enPassant, om);
+            const ev = evaluateBoard(res2.board) * (color === "w" ? 1 : -1);
+            if (ev < worstAfterReply) worstAfterReply = ev;
+          }
+          score = worstAfterReply + (m.castle ? 18 : 0);
+        }
+        const san = toAlgebraic(board, m, res, color);
+        scored.push({
+          move: m,
+          san,
+          from: squareName(m.from),
+          to: squareName(m.to),
+          score: Math.round(score)
+        });
+      }
+
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, limit);
+    }
+
+    function findBestMove(board, color, castling, enPassant) {
+      const top = getTopCandidateMoves(board, color, castling, enPassant, 1);
+      return top.length ? top[0] : null;
+    }
+
+    function toAlgebraic(boardBefore, move, posAfter, color) {
+      if (move.castle === "K") return "O-O";
+      if (move.castle === "Q") return "O-O-O";
+      const p = boardBefore[move.from[0]][move.from[1]];
+      const captured = boardBefore[move.to[0]][move.to[1]] || move.isEnPassant;
+      const targetSq = FILES[move.to[1]] + (8 - move.to[0]);
+      const prefix = p[1] === "P" ? (captured ? FILES[move.from[1]] : "") : p[1];
+      const cap = captured ? "x" : "";
+      const opp = color === "w" ? "b" : "w";
+      const oppMoves = getLegalMoves(posAfter.board, opp, posAfter.castling, posAfter.enPassant);
+      let suffix = "";
+      if (isInCheck(posAfter.board, opp)) {
+        suffix = oppMoves.length === 0 ? "#" : "+";
+      }
+      return prefix + cap + targetSq + suffix;
+    }
+
+    function stopTimer() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+    }
+
+    function formatTime(secs) {
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function setCoach(text, badge = "Coach", badgeColor = "emerald", shouldSpeak = true) {
+      document.getElementById("coachText").textContent = text;
+      const b = document.getElementById("coachBadge");
+      b.textContent = badge;
+      const map = {
+        emerald: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+        amber: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+        sky: "bg-sky-500/20 text-sky-300 border-sky-500/30",
+        rose: "bg-rose-500/20 text-rose-300 border-rose-500/30",
+        purple: "bg-purple-500/20 text-purple-300 border-purple-500/30",
+        slate: "bg-slate-700/70 text-slate-300 border-slate-600"
+      };
+      b.className = `text-[11px] font-semibold px-2 py-0.5 rounded-full border ${map[badgeColor] || map.emerald}`;
+      if (shouldSpeak) {
+        return VoiceCoach.speak(text);
+      }
+      return Promise.resolve();
+    }
+
+    function startTimer() {
+      stopTimer();
+      if (state.timeControl <= 0 || state.gameOver) return;
+      state.timerId = setInterval(() => {
+        if (state.gameOver) {
+          stopTimer();
+          return;
+        }
+        state.clocks[state.turn] -= 1;
+        if (state.clocks[state.turn] <= 0) {
+          state.clocks[state.turn] = 0;
+          state.gameOver = true;
+          state.flaggedColor = state.turn;
+          stopTimer();
+          const winner = state.turn === "w" ? "Black" : "White";
+          setCoach(`Time out! ${winner} wins on time.`, "Flagged", "rose");
+          SoundFX.gameOver();
+        }
+        updateClocksUI();
+      }, 1000);
+    }
+
+    function updateClocksUI() {
+      const topEl = document.getElementById("topClock");
+      const botEl = document.getElementById("bottomClock");
+      const topColor = state.playerColor === "w" ? "b" : "w";
+      const botColor = state.playerColor;
+
+      document.getElementById("topLabel").textContent = `Coach (${topColor === "w" ? "White" : "Black"})`;
+      document.getElementById("bottomLabel").textContent = `You (${botColor === "w" ? "White" : "Black"})`;
+
+      if (state.timeControl <= 0) {
+        topEl.textContent = "∞";
+        botEl.textContent = "∞";
+        topEl.className = "clock px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sm font-bold text-slate-400";
+        botEl.className = "clock px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sm font-bold text-slate-400";
+        return;
+      }
+
+      topEl.textContent = formatTime(state.clocks[topColor]);
+      botEl.textContent = formatTime(state.clocks[botColor]);
+
+      topEl.className = "clock px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200";
+      botEl.className = "clock px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200";
+
+      if (state.flaggedColor === topColor) topEl.classList.add("flagged");
+      else if (!state.gameOver && state.turn === topColor) topEl.classList.add("active");
+
+      if (state.flaggedColor === botColor) botEl.classList.add("flagged");
+      else if (!state.gameOver && state.turn === botColor) botEl.classList.add("active");
+    }
+
+    function drawArrow(move) {
+      const svg = document.getElementById("arrowLayer");
+      const existing = svg.querySelector("line");
+      if (existing) existing.remove();
+      if (!move) return;
+
+      const flip = state.playerColor === "b";
+      const toCoords = ([r, c]) => {
+        const dr = flip ? 7 - r : r;
+        const dc = flip ? 7 - c : c;
+        return [(dc + 0.5) * 12.5, (dr + 0.5) * 12.5];
+      };
+      const [x1, y1] = toCoords(move.from);
+      const [x2, y2] = toCoords(move.to);
+
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", x1);
+      line.setAttribute("y1", y1);
+      line.setAttribute("x2", x2);
+      line.setAttribute("y2", y2);
+      line.setAttribute("stroke", "rgba(56, 189, 248, 0.92)");
+      line.setAttribute("stroke-width", "2.2");
+      line.setAttribute("stroke-linecap", "round");
+      line.setAttribute("marker-end", "url(#blueArrow)");
+      svg.appendChild(line);
+    }
+
+    function isInsufficientMaterial(board) {
+      const pieces = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p && p[1] !== "K") pieces.push({ type: p[1], color: p[0], sqColor: (r + c) % 2 });
+        }
+      }
+      if (pieces.length === 0) return true; // King vs King
+      if (pieces.length === 1 && (pieces[0].type === "B" || pieces[0].type === "N")) return true; // K+B or K+N vs K
+      if (pieces.length === 2 &&
+        pieces[0].type === "B" && pieces[1].type === "B" &&
+        pieces[0].color !== pieces[1].color &&
+        pieces[0].sqColor === pieces[1].sqColor) {
+        return true; // K+B vs K+B on same-colored squares
+      }
+      return false;
+    }
+
+    function checkGameEnd() {
+      // Primary: chess.js official end-of-game flags
+      if (state.chess) {
+        if (!state.chess.game_over()) return false;
+        state.gameOver = true;
+        stopTimer();
+        if (state.chess.in_checkmate()) {
+          const winner = state.chess.turn() === "w" ? "Black" : "White";
+          setCoach(`Checkmate! ${winner} wins. Click Review Game to see your key moments.`, "Checkmate", "rose");
+        } else if (state.chess.in_stalemate()) {
+          setCoach("Stalemate! Draw by no legal moves.", "Draw", "amber");
+        } else if (state.chess.insufficient_material()) {
+          setCoach("Draw by insufficient material! Neither side can force checkmate.", "Draw", "amber");
+        } else if (state.chess.in_threefold_repetition()) {
+          setCoach("Draw by threefold repetition!", "Draw", "amber");
+        } else if (state.chess.in_draw()) {
+          setCoach("Draw by the 50-move rule!", "Draw", "amber");
+        } else {
+          setCoach("Game over — draw.", "Draw", "amber");
+        }
+        SoundFX.gameOver();
+        render();
+        return true;
+      }
+
+      // Fallback if chess.js CDN failed to load offline
+      if (isInsufficientMaterial(state.board)) {
+        state.gameOver = true;
+        stopTimer();
+        setCoach("Draw by insufficient material! Neither side can force checkmate.", "Draw", "amber");
+        SoundFX.gameOver();
+        render();
+        return true;
+      }
+      const moves = getLegalMoves(state.board, state.turn, state.castling, state.enPassant);
+      if (moves.length > 0) return false;
+      state.gameOver = true;
+      stopTimer();
+      if (isInCheck(state.board, state.turn)) {
+        const winner = state.turn === "w" ? "Black" : "White";
+        setCoach(`Checkmate! ${winner} wins. Click Review Game to see your key moments.`, "Checkmate", "rose");
+      } else {
+        setCoach("Stalemate! Draw by no legal moves.", "Draw", "amber");
+      }
+      SoundFX.gameOver();
+      render();
+      return true;
+    }
+
+    function extractJsonObject(raw) {
+      const text = String(raw || "").trim();
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+        if (fenced) {
+          return JSON.parse(fenced[1].trim());
+        }
+        const start = text.indexOf("{");
+        const end = text.lastIndexOf("}");
+        if (start !== -1 && end > start) {
+          return JSON.parse(text.slice(start, end + 1));
+        }
+        throw new Error("Invalid JSON response");
+      }
+    }
+
+    function formatPreviousComments() {
+      if (!state.llmComments.length) return "(none yet)";
+      return state.llmComments
+        .map(c => `Move ${c.moveNum} (${c.san}) [${c.kind}]: "${c.text}"`)
+        .join("\n");
+    }
+
+    function sameMoveObj(a, b) {
+      return !!(a && b &&
+        a.from[0] === b.from[0] && a.from[1] === b.from[1] &&
+        a.to[0] === b.to[0] && a.to[1] === b.to[1]);
+    }
+
+    function classifyMaiaDelta(delta, isSharpTopFind = false) {
+      if (typeof delta === "number" && !Number.isNaN(delta)) {
+        if (delta <= -0.18) return "blunder";
+        if (delta <= -0.10) return "mistake";
+        if (delta >= 0.10) return "exceptional";
+      }
+      if (isSharpTopFind) return "exceptional";
+      return "routine";
+    }
+
+    // Coaching-only (or short taunt) LLM prompt when Maia has already chosen the next move
+    async function askAICoachForMaiaMove({ fen, historyStr, userSan, userAssessment, maiaAssessment, maiaResult, aiColor, commentMode = "coach" }) {
+      const baseUrl = (AISettings.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
+      const url = `${baseUrl}/chat/completions`;
+      const apiKey = AISettings.apiKey;
+      const model = AISettings.model || DEFAULT_MODEL;
+      const style = AISettings.style;
+
+      const altSummary = maiaResult.top
+        .map(c => `${c.san} (${Math.round(c.prob * 100)}%)`)
+        .join(", ");
+      const wdlText = maiaResult.wdl
+        ? `Maia WDL for ${aiColor === "w" ? "White" : "Black"}: W ${Math.round(maiaResult.wdl.win * 100)}% / D ${Math.round(maiaResult.wdl.draw * 100)}% / L ${Math.round(maiaResult.wdl.loss * 100)}%`
+        : "WDL unavailable";
+
+      const prevComments = formatPreviousComments();
+      const userDeltaText = typeof userAssessment.delta === "number"
+        ? `${userAssessment.delta >= 0 ? "+" : ""}${Math.round(userAssessment.delta * 100)}% win chance`
+        : "N/A";
+      const maiaDeltaText = typeof maiaAssessment.delta === "number"
+        ? `${maiaAssessment.delta >= 0 ? "+" : ""}${Math.round(maiaAssessment.delta * 100)}% win chance`
+        : "N/A";
+
+      const isTaunt = commentMode === "taunt";
+      const systemPrompt = isTaunt
+        ? `You are a witty, playful chess coach playing as ${aiColor === "w" ? "White" : "Black"} with a "${style}" style. ` +
+          `Both the user's move (${userSan}) and Maia's chosen reply (${maiaResult.chosen.san}) are routine moves. ` +
+          `Drop ONE very short playful taunt or reaction (3 to 10 words max, no advice or long explanation) based on the latest moves. ` +
+          `Do NOT repeat any joke or phrasing from your previous comments. ` +
+          `Return ONLY valid JSON: {"coaching": "..."}.`
+        : `You are a warm, encouraging, knowledgeable chess coach playing as ${aiColor === "w" ? "White" : "Black"} with a "${style}" style. ` +
+          `The Maia (${maiaResult.levelLabel}, ~${maiaResult.rating}) neural network has ALREADY selected your next move: ${maiaResult.chosen.san}. ` +
+          `Do NOT suggest or choose a different move for yourself. ` +
+          `Focus your coaching on what made this turn notable (a mistake/blunder or an exceptionally good move by the user or Maia). ` +
+          `Use your previous comments for continuity and avoid repeating yourself. ` +
+          `Return ONLY valid JSON with key "coaching" (concise, natural spoken sentences).`;
+
+      const userPrompt =
+        `Current FEN: ${fen}\n` +
+        `Move history: ${historyStr}\n` +
+        `User's last move: ${userSan} — assessment: ${userAssessment.tag} (${userDeltaText}), Maia's top suggestion for user: ${userAssessment.bestSan || "none"}\n` +
+        `Maia's chosen reply: ${maiaResult.chosen.san} (${Math.round(maiaResult.chosen.prob * 100)}%) — assessment: ${maiaAssessment.tag} (${maiaDeltaText})\n` +
+        `Maia top options: ${altSummary}\n` +
+        `${wdlText}\n` +
+        `Your previous comments in this game:\n${prevComments}\n\n` +
+        `Respond with JSON only: {"coaching":"..."}`;
+
+      const headers = { "Content-Type": "application/json" };
+      if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+      const makeRequest = (includeResponseFormat) => {
+        const body = {
+          model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ],
+          temperature: isTaunt ? 0.95 : 0.8
+        };
+        if (includeResponseFormat) {
+          body.response_format = { type: "json_object" };
+        }
+        return fetch(url, {
+          method: "POST",
+          headers,
+          signal: controller.signal,
+          body: JSON.stringify(body)
+        });
+      };
+
+      try {
+        let res = await makeRequest(true);
+        if (!res.ok && res.status === 400) {
+          const errText = await res.clone().text().catch(() => "");
+          if (/json_validate_failed|failed to validate json|response_format|json_object/i.test(errText)) {
+            res = await makeRequest(false);
+          }
+        }
+        clearTimeout(timeoutId);
+
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson?.error?.message) detail = errJson.error.message;
+          } catch (e) { }
+          throw new Error(detail);
+        }
+        const data = await res.json();
+        const text = data?.choices?.[0]?.message?.content;
+        if (!text) throw new Error("Empty AI response");
+        const parsed = extractJsonObject(text);
+        return {
+          coaching: typeof parsed.coaching === "string" ? parsed.coaching.trim() : ""
+        };
+      } catch (err) {
+        clearTimeout(timeoutId);
+        throw err;
+      }
+    }
+
+    // Call OpenAI-compatible Chat Completions API (Fallback route when Maia is unavailable)
+    async function askAICoachAndMove({ fen, historyStr, userSan, userEvalBefore, userEvalAfter, userBestSan, candidates, aiColor }) {
+      const baseUrl = (AISettings.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
+      const url = `${baseUrl}/chat/completions`;
+      const apiKey = AISettings.apiKey;
+      const model = AISettings.model || DEFAULT_MODEL;
+      const style = AISettings.style;
+
+      const candidateLines = candidates
+        .map((c, idx) => `${idx + 1}. ${c.san} (${c.from}->${c.to}, eval: ${(c.score / 100).toFixed(2)})`)
+        .join("\n");
+
+      const systemPrompt =
+        `You are a warm, encouraging, knowledgeable chess coach playing as ${aiColor === "w" ? "White" : "Black"} with a "${style}" style. ` +
+        `Choose ONE move strictly from the provided legal candidate moves. ` +
+        `Return ONLY valid JSON with keys "chosenMove" (exact SAN string from the candidate list) and "coaching" (concise, natural spoken sentences covering the user's last move and why you are playing your reply). If user's move or yours is a routine move, just say ok or a taunt in a funny way (1-3 words max, no advice or filler).`;
+
+      const userPrompt =
+        `Current FEN: ${fen}\n` +
+        `Move history: ${historyStr}\n` +
+        `User's last move: ${userSan}\n` +
+        `Evaluation before user's move (for user): ${(userEvalBefore / 100).toFixed(2)}\n` +
+        `Evaluation after user's move (for user): ${(userEvalAfter / 100).toFixed(2)}\n` +
+        `Engine's top suggestion for user: ${userBestSan || "none"}\n` +
+        `Your top legal candidate moves:\n${candidateLines}\n\n` +
+        `Respond with JSON only: {"chosenMove":"...","coaching":"..."}`;
+
+      const headers = {
+        "Content-Type": "application/json"
+      };
+      if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+      const makeRequest = (includeResponseFormat) => {
+        const body = {
+          model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ],
+          temperature: 0.9
+        };
+        if (includeResponseFormat) {
+          body.response_format = { type: "json_object" };
+        }
+        return fetch(url, {
+          method: "POST",
+          headers,
+          signal: controller.signal,
+          body: JSON.stringify(body)
+        });
+      };
+
+      try {
+        let res = await makeRequest(true);
+        // Retry once without response_format if the provider rejects it
+        if (!res.ok && res.status === 400) {
+          const errText = await res.clone().text().catch(() => "");
+          if (/json_validate_failed|failed to validate json|response_format|json_object/i.test(errText)) {
+            res = await makeRequest(false);
+          }
+        }
+        clearTimeout(timeoutId);
+
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson?.error?.message) detail = errJson.error.message;
+          } catch (e) { }
+          throw new Error(detail);
+        }
+        const data = await res.json();
+        const text = data?.choices?.[0]?.message?.content;
+        if (!text) throw new Error("Empty AI response");
+        const parsed = extractJsonObject(text);
+        return {
+          chosenMove: typeof parsed.chosenMove === "string" ? parsed.chosenMove.trim() : "",
+          coaching: typeof parsed.coaching === "string" ? parsed.coaching.trim() : ""
+        };
+      } catch (err) {
+        clearTimeout(timeoutId);
+        throw err;
+      }
+    }
+
+    function applyMoveCore(move) {
+      const snap = {
+        board: cloneBoard(state.board),
+        castling: cloneCastling(state.castling),
+        enPassant: state.enPassant ? state.enPassant.slice() : null,
+        turn: state.turn
+      };
+      const color = state.turn;
+      let after;
+      let san;
+      let captured;
+      let isCastle = !!move.castle;
+      let gaveCheck;
+
+      if (state.chess) {
+        const fromSq = squareName(move.from);
+        const toSq = squareName(move.to);
+        const res = state.chess.move({ from: fromSq, to: toSq, promotion: "q" });
+        if (res) {
+          syncStateFromChess();
+          san = res.san;
+          captured = !!res.captured;
+          isCastle = res.flags.includes("k") || res.flags.includes("q");
+          gaveCheck = state.chess.in_check();
+          after = { board: state.board, castling: state.castling, enPassant: state.enPassant };
+        } else {
+          // Safety fallback if chess.js rejected an unexpected move object
+          captured = !!(state.board[move.to[0]][move.to[1]] || move.isEnPassant);
+          after = applyMoveToPosition(state.board, state.castling, state.enPassant, move);
+          san = toAlgebraic(snap.board, move, after, color);
+          state.board = after.board;
+          state.castling = after.castling;
+          state.enPassant = after.enPassant;
+          state.turn = color === "w" ? "b" : "w";
+          gaveCheck = isInCheck(state.board, state.turn);
+        }
+      } else {
+        captured = !!(state.board[move.to[0]][move.to[1]] || move.isEnPassant);
+        after = applyMoveToPosition(state.board, state.castling, state.enPassant, move);
+        san = toAlgebraic(snap.board, move, after, color);
+        state.board = after.board;
+        state.castling = after.castling;
+        state.enPassant = after.enPassant;
+        state.turn = color === "w" ? "b" : "w";
+        gaveCheck = isInCheck(state.board, state.turn);
+      }
+
+      state.history.push({ snap, move, san, color });
+      state.lastMove = move;
+      state.selected = null;
+      state.legalMoves = [];
+
+      if (gaveCheck) SoundFX.check();
+      else if (isCastle) SoundFX.castle();
+      else if (captured) SoundFX.capture();
+      else SoundFX.move();
+
+      return { snap, after, san, color };
+    }
+
+    async function handlePlayerMove(move) {
+      const snapBefore = {
+        board: cloneBoard(state.board),
+        castling: cloneCastling(state.castling),
+        enPassant: state.enPassant ? state.enPassant.slice() : null,
+        turn: state.turn
+      };
+      const userColor = state.turn;
+      const userEvalBefore = evaluateBoard(snapBefore.board) * (userColor === "w" ? 1 : -1);
+      const userBest = findBestMove(snapBefore.board, userColor, snapBefore.castling, snapBefore.enPassant);
+      const userBestAfter = userBest ? applyMoveToPosition(snapBefore.board, snapBefore.castling, snapBefore.enPassant, userBest.move) : null;
+      const userBestSan = userBest ? toAlgebraic(snapBefore.board, userBest.move, userBestAfter, userColor) : null;
+
+      // Apply user's move immediately
+      state.arrowMove = null;
+      const { after, san: userSan } = applyMoveCore(move);
+      const userEvalAfter = evaluateBoard(after.board) * (userColor === "w" ? 1 : -1);
+
+      let localSeverity = "good";
+      let localNote = `Strong move: ${userSan}!`;
+      let localBadge = "Good Move";
+      let localColor = "emerald";
+
+      if (userBest) {
+        const loss = userBest.score - userEvalAfter;
+        const same = userBest.move.from[0] === move.from[0] && userBest.move.from[1] === move.from[1] &&
+          userBest.move.to[0] === move.to[0] && userBest.move.to[1] === move.to[1];
+        if (!same && loss >= 95) {
+          state.arrowMove = userBest.move;
+          localSeverity = "warn";
+          localNote = `You played ${userSan}, missing a stronger option: ${userBestSan} (~+${(loss / 100).toFixed(1)}).`;
+          localBadge = "Could Do Better";
+          localColor = "amber";
+        } else if (!same && loss >= 45) {
+          localSeverity = "info";
+          localNote = `${userSan} is playable, though ${userBestSan} looked slightly stronger.`;
+          localBadge = "Coach Note";
+          localColor = "sky";
+        }
+      }
+
+      state.coachNotes.push({ moveNum: state.history.length, san: userSan, note: localNote, severity: localSeverity });
+      render();
+      if (checkGameEnd()) return;
+
+      const aiColor = state.turn;
+      const moveCountGuard = state.history.length;
+      const startTime = Date.now();
+      const minArrowDelay = state.arrowMove ? 2500 : 0;
+
+      let chosenMove = null;
+      let finalCoaching = localNote;
+      let finalBadge = localBadge;
+      let finalBadgeColor = localColor;
+
+      // Primary route: Maia ONNX evaluates your move, picks its reply, and decides whether to coach, taunt, or stay silent
+      state.aiBusy = true;
+      const maiaLevel = AISettings.maiaLevel || "skilled";
+      const maiaCfg = MAIA_LEVELS[maiaLevel] || MAIA_LEVELS.skilled;
+      render();
+
+      const historyBeforeUser = state.history.slice(0, -1);
+      const maiaBeforeUser = await MaiaEngine.evaluatePosition(
+        snapBefore.board,
+        userColor,
+        snapBefore.castling,
+        snapBefore.enPassant,
+        historyBeforeUser,
+        maiaLevel
+      );
+
+      const maiaResult = maiaBeforeUser
+        ? await MaiaEngine.evaluatePosition(
+          state.board,
+          aiColor,
+          state.castling,
+          state.enPassant,
+          state.history,
+          maiaLevel
+        )
+        : null;
+
+      let shouldSpeak = true;
+      let commentRecordKind = null;
+
+      if (maiaBeforeUser && maiaResult && maiaResult.chosen) {
+        chosenMove = maiaResult.chosen.move;
+
+        // Evaluate Maia's own chosen reply (one quick pass)
+        const afterMaia = applyMoveToPosition(state.board, state.castling, state.enPassant, chosenMove);
+        const tempSnap = {
+          board: cloneBoard(state.board),
+          castling: cloneCastling(state.castling),
+          enPassant: state.enPassant ? state.enPassant.slice() : null,
+          turn: aiColor
+        };
+        const tempHistory = state.history.concat([{ snap: tempSnap, move: chosenMove, san: maiaResult.chosen.san, color: aiColor }]);
+        const maiaAfterAI = await MaiaEngine.evaluatePosition(
+          afterMaia.board,
+          userColor,
+          afterMaia.castling,
+          afterMaia.enPassant,
+          tempHistory,
+          maiaLevel
+        );
+
+        // User assessment based on Maia WDL before vs after user's move
+        const userWinBefore = maiaBeforeUser.winProb;
+        const userWinAfter = typeof maiaResult.winProb === "number" ? (1 - maiaResult.winProb) : null;
+        const userDelta = (typeof userWinBefore === "number" && typeof userWinAfter === "number")
+          ? (userWinAfter - userWinBefore)
+          : null;
+        const userMatch = maiaBeforeUser.scored.find(s => sameMoveObj(s.move, move));
+        const userSharpTopFind = !!(userMatch && sameMoveObj(userMatch.move, maiaBeforeUser.chosen.move) &&
+          userMatch.prob <= 0.25 && typeof userWinAfter === "number" && userWinAfter >= 0.55);
+        const userTag = classifyMaiaDelta(userDelta, userSharpTopFind);
+
+        // Maia reply assessment based on Maia WDL before vs after Maia's move
+        const aiWinBefore = maiaResult.winProb;
+        const aiWinAfter = (maiaAfterAI && typeof maiaAfterAI.winProb === "number") ? (1 - maiaAfterAI.winProb) : null;
+        const aiDelta = (typeof aiWinBefore === "number" && typeof aiWinAfter === "number")
+          ? (aiWinAfter - aiWinBefore)
+          : null;
+        const aiTag = classifyMaiaDelta(aiDelta, false);
+
+        // Update arrow / local note for user mistakes detected by Maia
+        if ((userTag === "mistake" || userTag === "blunder") && maiaBeforeUser.chosen && !sameMoveObj(maiaBeforeUser.chosen.move, move)) {
+          state.arrowMove = maiaBeforeUser.chosen.move;
+        }
+
+        const userAssessment = { tag: userTag, delta: userDelta, bestSan: maiaBeforeUser.chosen?.san || userBestSan };
+        const maiaAssessment = { tag: aiTag, delta: aiDelta };
+        const isNotable = userTag !== "routine" || aiTag !== "routine";
+
+        if (isNotable) {
+          // Notable turn: speak coaching (LLM if configured, otherwise Maia local summary)
+          finalBadge = `Maia ${maiaResult.rating} (${maiaResult.chosen.san})`;
+          if (userTag === "blunder" || userTag === "mistake") {
+            finalCoaching = `Watch out — ${userSan} dropped your chances. ${userAssessment.bestSan ? `${userAssessment.bestSan} looked stronger.` : ""}`.trim();
+            finalBadgeColor = "amber";
+          } else if (userTag === "exceptional") {
+            finalCoaching = `Great find with ${userSan}!`;
+            finalBadgeColor = "emerald";
+          } else if (aiTag === "exceptional") {
+            finalCoaching = `Watch my reply: ${maiaResult.chosen.san}.`;
+            finalBadgeColor = "sky";
+          } else {
+            finalCoaching = `Interesting turn — I replied ${maiaResult.chosen.san}.`;
+            finalBadgeColor = "sky";
+          }
+
+          if (AISettings.apiKey) {
+            const provider = AISettings.getProviderLabel();
+            setCoach(`Analyzing notable turn (${userSan} / ${maiaResult.chosen.san})...`, "Thinking...", "purple", false);
+            render();
+            try {
+              const coachReply = await askAICoachForMaiaMove({
+                fen: exportFEN(),
+                historyStr: formatMoveHistory(),
+                userSan,
+                userAssessment,
+                maiaAssessment,
+                maiaResult,
+                aiColor,
+                commentMode: "coach"
+              });
+              if (coachReply.coaching) {
+                finalCoaching = coachReply.coaching;
+                finalBadge = `Maia ${maiaResult.rating} (${maiaResult.chosen.san})`;
+                finalBadgeColor = "purple";
+                commentRecordKind = "coach";
+              }
+            } catch (err) {
+              console.warn(`${provider} coaching error:`, err);
+              finalBadgeColor = "amber";
+              shouldSpeak = false;
+            }
+          }
+        } else {
+          // Routine turn: ~70% silent (fast play, no LLM/TTS), ~30% short playful taunt
+          const doTaunt = AISettings.apiKey && Math.random() < 0.30;
+          if (doTaunt) {
+            try {
+              const tauntReply = await askAICoachForMaiaMove({
+                fen: exportFEN(),
+                historyStr: formatMoveHistory(),
+                userSan,
+                userAssessment,
+                maiaAssessment,
+                maiaResult,
+                aiColor,
+                commentMode: "taunt"
+              });
+              if (tauntReply.coaching) {
+                finalCoaching = tauntReply.coaching;
+                finalBadge = `Maia ${maiaResult.rating} • Taunt`;
+                finalBadgeColor = "sky";
+                commentRecordKind = "taunt";
+              } else {
+                shouldSpeak = false;
+              }
+            } catch (err) {
+              shouldSpeak = false;
+            }
+          } else {
+            shouldSpeak = false;
+          }
+
+          if (!shouldSpeak) {
+            finalCoaching = `Maia played ${maiaResult.chosen.san}.`;
+            finalBadge = `Maia ${maiaResult.rating} • Silent`;
+            finalBadgeColor = "slate";
+          }
+        }
+      } else {
+        // Fallback route (kept intact): local JS engine filters top 5 moves, LLM picks move + coaches
+        const candidates = getTopCandidateMoves(state.board, aiColor, state.castling, state.enPassant, 5);
+        if (!candidates.length) {
+          state.aiBusy = false;
+          checkGameEnd();
+          return;
+        }
+        const pool = candidates.slice(0, Math.min(3, candidates.length));
+        let chosenCandidate = pool[Math.floor(Math.random() * pool.length)];
+
+        if (AISettings.apiKey) {
+          const provider = AISettings.getProviderLabel();
+          setCoach(`${localNote} (Maia unavailable — asking ${provider} fallback...)`, "Fallback...", "amber", false);
+          render();
+
+          try {
+            const aiReply = await askAICoachAndMove({
+              fen: exportFEN(),
+              historyStr: formatMoveHistory(),
+              userSan,
+              userEvalBefore,
+              userEvalAfter,
+              userBestSan,
+              candidates,
+              aiColor
+            });
+
+            const matched = candidates.find(c => c.san === aiReply.chosenMove);
+            if (matched) {
+              chosenCandidate = matched;
+            }
+            if (aiReply.coaching) {
+              finalCoaching = aiReply.coaching;
+              finalBadge = matched ? `Fallback ${provider} (${matched.san})` : `Fallback ${provider}`;
+              finalBadgeColor = "amber";
+            }
+          } catch (err) {
+            finalCoaching = `${localNote} (${provider} unavailable: ${err.message || "timeout"}. Playing offline fallback.)`;
+            finalBadge = "Fallback";
+            finalBadgeColor = "amber";
+            shouldSpeak = false;
+          }
+        } else {
+          finalBadge = "Fallback (Offline)";
+          finalBadgeColor = "amber";
+        }
+        chosenMove = chosenCandidate.move;
+      }
+
+      // Abort if the user undid or reset while waiting on Maia/LLM
+      if (state.gameOver || state.turn !== aiColor || state.history.length !== moveCountGuard) {
+        state.aiBusy = false;
+        return;
+      }
+
+      // Record LLM comment in game-scoped memory
+      if (commentRecordKind && finalCoaching) {
+        state.llmComments.push({
+          moveNum: moveCountGuard,
+          san: userSan,
+          kind: commentRecordKind,
+          text: finalCoaching
+        });
+      }
+
+      // Display coach feedback & WAIT for speech response to arrive (if speaking) before moving on the board
+      const speechPromise = setCoach(finalCoaching, finalBadge, finalBadgeColor, shouldSpeak);
+      const elapsed = Date.now() - startTime;
+      const silentRandomDelay = !shouldSpeak ? (700 + Math.floor(Math.random() * 900)) : 0;
+      const targetMinDelay = Math.max(state.arrowMove ? minArrowDelay : 0, silentRandomDelay);
+      const waitRemaining = Math.max(0, targetMinDelay - elapsed);
+      const delayPromise = waitRemaining > 0
+        ? new Promise((resolve) => setTimeout(resolve, waitRemaining))
+        : Promise.resolve();
+
+      await Promise.all([speechPromise, delayPromise]);
+      state.aiBusy = false;
+
+      if (state.gameOver || state.turn !== aiColor || state.history.length !== moveCountGuard) return;
+      state.arrowMove = null;
+      applyMoveCore(chosenMove);
+      render();
+      checkGameEnd();
+    }
+
+    function makeOfflineOpeningMove() {
+      if (state.gameOver || state.turn === state.playerColor) return;
+      const candidates = getTopCandidateMoves(state.board, state.turn, state.castling, state.enPassant, 3);
+      if (!candidates.length) return;
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      applyMoveCore(pick.move);
+      render();
+      checkGameEnd();
+    }
+
+    function onSquareClick(r, c) {
+      if (state.gameOver || state.turn !== state.playerColor || state.aiBusy || state.pendingAiTimer) return;
+      if (state.selected) {
+        const match = state.legalMoves.find(m => m.to[0] === r && m.to[1] === c);
+        if (match) {
+          handlePlayerMove(match);
+          return;
+        }
+      }
+      const p = state.board[r][c];
+      if (p && p[0] === state.playerColor) {
+        state.selected = [r, c];
+        state.legalMoves = getLegalMoves(state.board, state.playerColor, state.castling, state.enPassant)
+          .filter(m => m.from[0] === r && m.from[1] === c);
+      } else {
+        state.selected = null;
+        state.legalMoves = [];
+      }
+      render();
+    }
+
+    function render() {
+      const boardEl = document.getElementById("board");
+      boardEl.innerHTML = "";
+      const flip = state.playerColor === "b";
+      const checkedKing = isInCheck(state.board, state.turn) ? findKing(state.board, state.turn) : null;
+
+      for (let i = 0; i < 8; i++) {
+        for (let j = 0; j < 8; j++) {
+          const r = flip ? 7 - i : i;
+          const c = flip ? 7 - j : j;
+          const sq = document.createElement("div");
+          sq.className = `square ${(r + c) % 2 === 0 ? "light" : "dark"}`;
+
+          if (state.lastMove &&
+            ((state.lastMove.from[0] === r && state.lastMove.from[1] === c) ||
+              (state.lastMove.to[0] === r && state.lastMove.to[1] === c))) {
+            sq.classList.add("last-move");
+          }
+          if (checkedKing && checkedKing[0] === r && checkedKing[1] === c) {
+            sq.classList.add("in-check");
+          }
+          if (state.selected && state.selected[0] === r && state.selected[1] === c) {
+            sq.classList.add("selected");
+          }
+
+          const legalMove = state.legalMoves.find(m => m.to[0] === r && m.to[1] === c);
+          if (legalMove) {
+            sq.classList.add("legal");
+            if (legalMove.castle) sq.classList.add("castle");
+            else if (state.board[r][c] || legalMove.isEnPassant) sq.classList.add("has-piece");
+          }
+
+          if (j === 0) {
+            const rank = document.createElement("span");
+            rank.className = "coord rank";
+            rank.textContent = 8 - r;
+            sq.appendChild(rank);
+          }
+          if (i === 7) {
+            const file = document.createElement("span");
+            file.className = "coord file";
+            file.textContent = FILES[c];
+            sq.appendChild(file);
+          }
+
+          const piece = state.board[r][c];
+          if (piece) {
+            const pEl = document.createElement("div");
+            pEl.className = `piece ${piece[0] === "w" ? "white-piece" : "black-piece"}`;
+            pEl.textContent = PIECE_UNICODE[piece];
+            pEl.draggable = (piece[0] === state.playerColor && state.turn === state.playerColor && !state.gameOver && !state.aiBusy && !state.pendingAiTimer);
+            pEl.addEventListener("dragstart", (e) => {
+              if (state.gameOver || state.turn !== state.playerColor || piece[0] !== state.playerColor || state.aiBusy || state.pendingAiTimer) {
+                e.preventDefault();
+                return;
+              }
+              state.dragFrom = [r, c];
+              state.selected = [r, c];
+              state.legalMoves = getLegalMoves(state.board, state.playerColor, state.castling, state.enPassant)
+                .filter(m => m.from[0] === r && m.from[1] === c);
+              if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", `${r},${c}`);
+              }
+            });
+            pEl.addEventListener("dragend", () => {
+              state.dragFrom = null;
+            });
+            sq.appendChild(pEl);
+          }
+
+          sq.addEventListener("dragover", (e) => {
+            if (state.dragFrom) {
+              e.preventDefault();
+              sq.classList.add("drag-over");
+            }
+          });
+          sq.addEventListener("dragleave", () => {
+            sq.classList.remove("drag-over");
+          });
+          sq.addEventListener("drop", (e) => {
+            e.preventDefault();
+            sq.classList.remove("drag-over");
+            if (!state.dragFrom) return;
+            const match = state.legalMoves.find(m => m.to[0] === r && m.to[1] === c);
+            state.dragFrom = null;
+            if (match) handlePlayerMove(match);
+          });
+
+          sq.addEventListener("click", () => onSquareClick(r, c));
+          boardEl.appendChild(sq);
+        }
+      }
+
+      drawArrow(state.arrowMove);
+      updateClocksUI();
+
+      const status = document.getElementById("statusLine");
+      if (state.gameOver) {
+        status.textContent = state.flaggedColor ? "Game over (timeout)" : "Game over";
+      } else {
+        const who = state.turn === "w" ? "White" : "Black";
+        status.textContent = state.turn === state.playerColor
+          ? `Your turn (${who}) • Tap or drag a piece to move`
+          : (state.aiBusy ? `${AISettings.getProviderLabel()} coach thinking (${who})...` : `Coach replying (${who})...`);
+      }
+
+      const moveList = document.getElementById("moveList");
+      if (!state.history.length) {
+        moveList.innerHTML = `<span class="text-slate-500 col-span-2">No moves yet.</span>`;
+      } else {
+        let html = "";
+        for (let i = 0; i < state.history.length; i += 2) {
+          const num = Math.floor(i / 2) + 1;
+          const w = state.history[i]?.san || "";
+          const b = state.history[i + 1]?.san || "";
+          html += `<div><span class="text-slate-400 mr-1">${num}.</span>${w}</div><div>${b}</div>`;
+        }
+        moveList.innerHTML = html;
+      }
+
+      const matScore = evaluateBoard(state.board);
+      const matEl = document.getElementById("materialText");
+      if (Math.abs(matScore) < 30) matEl.textContent = "Material: Even";
+      else matEl.textContent = matScore > 0
+        ? `White +${(matScore / 100).toFixed(1)}`
+        : `Black +${(Math.abs(matScore) / 100).toFixed(1)}`;
+    }
+
+    function startNewGame(fen = START_FEN, playerColor = state.playerColor) {
+      state.playerColor = playerColor;
+      state.history = [];
+      state.coachNotes = [];
+      state.llmComments = [];
+      state.clocks = { w: state.timeControl, b: state.timeControl };
+      loadFEN(fen);
+
+      document.getElementById("playWhiteBtn").className =
+        playerColor === "w"
+          ? "px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 transition"
+          : "px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 text-slate-200 hover:bg-slate-600 transition";
+      document.getElementById("playBlackBtn").className =
+        playerColor === "b"
+          ? "px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 transition"
+          : "px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 text-slate-200 hover:bg-slate-600 transition";
+
+      render();
+      startTimer();
+      setCoach(`New game started. You are playing ${playerColor === "w" ? "White" : "Black"}.`, "Ready", "emerald", false);
+      if (state.turn !== state.playerColor) {
+        setTimeout(makeOfflineOpeningMove, 450);
+      }
+    }
+
+    // Version & Changelog modal
+    const versionBtn = document.getElementById("versionBtn");
+    const changelogModal = document.getElementById("changelogModal");
+    const closeChangelogBtn = document.getElementById("closeChangelogBtn");
+    const changelogList = document.getElementById("changelogList");
+    versionBtn.textContent = APP_VERSION;
+    document.getElementById("changelogVersionLabel").textContent = APP_VERSION;
+    changelogList.innerHTML = CHANGELOG.map(entry => `
+      <div class="rounded-xl bg-slate-800/70 border border-slate-700/80 p-3.5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-bold text-sky-300 text-sm">${entry.version}</span>
+          <span class="text-[11px] text-slate-400">${entry.date}</span>
+        </div>
+        <ul class="list-disc list-inside space-y-1 text-slate-200">
+          ${entry.changes.map(c => `<li>${c}</li>`).join("")}
+        </ul>
+      </div>
+    `).join("");
+
+    versionBtn.addEventListener("click", () => changelogModal.classList.remove("hidden"));
+    closeChangelogBtn.addEventListener("click", () => changelogModal.classList.add("hidden"));
+    changelogModal.addEventListener("click", (e) => {
+      if (e.target === changelogModal) changelogModal.classList.add("hidden");
+    });
+
+    // AI Coach Settings event listeners
+    document.getElementById("aiSettingsToggle").addEventListener("click", () => {
+      const body = document.getElementById("aiSettingsBody");
+      const chevron = document.getElementById("aiSettingsChevron");
+      const isHidden = body.classList.contains("hidden");
+      body.classList.toggle("hidden", !isHidden);
+      chevron.style.transform = isHidden ? "rotate(180deg)" : "rotate(0deg)";
+    });
+
+    document.getElementById("saveApiKeyBtn").addEventListener("click", () => {
+      const baseUrl = document.getElementById("apiBaseUrlInput").value;
+      const key = document.getElementById("apiKeyInput").value;
+      AISettings.saveConnection(baseUrl, key);
+      if (AISettings.apiKey) {
+        const provider = AISettings.getProviderLabel();
+        setCoach(`${provider} API settings saved locally (model: ${AISettings.model}). Your next move will get live AI coaching and varied replies.`, `${provider} Ready`, "purple", false);
+      } else {
+        setCoach("No API key entered—running in offline mode with randomized top-3 moves.", "Offline Mode", "amber", false);
+      }
+    });
+
+    document.getElementById("clearApiKeyBtn").addEventListener("click", () => {
+      document.getElementById("apiKeyInput").value = "";
+      AISettings.saveConnection(document.getElementById("apiBaseUrlInput").value, "");
+      setCoach("API key cleared. Running in offline mode.", "Offline Mode", "amber", false);
+    });
+
+    const apiBaseUrlInput = document.getElementById("apiBaseUrlInput");
+    const modelInput = document.getElementById("modelInput");
+    const styleSelect = document.getElementById("styleSelect");
+    const ttsEngineSelect = document.getElementById("ttsEngineSelect");
+    const ttsVoiceSelect = document.getElementById("ttsVoiceSelect");
+    const groqTtsKeyInput = document.getElementById("groqTtsKeyInput");
+    const maiaLevelSelect = document.getElementById("maiaLevelSelect");
+    const maiaFileInput = document.getElementById("maiaFileInput");
+
+    apiBaseUrlInput.value = AISettings.baseUrl;
+    modelInput.value = AISettings.model;
+    styleSelect.value = AISettings.style;
+    ttsEngineSelect.value = AISettings.ttsEngine;
+    ttsVoiceSelect.value = AISettings.ttsVoice;
+    groqTtsKeyInput.value = AISettings.groqTtsKey;
+    maiaLevelSelect.value = AISettings.maiaLevel;
+
+    apiBaseUrlInput.addEventListener("change", () => AISettings.saveConnection(apiBaseUrlInput.value, AISettings.apiKey));
+    modelInput.addEventListener("change", () => AISettings.savePrefs(modelInput.value, styleSelect.value));
+    styleSelect.addEventListener("change", () => AISettings.savePrefs(modelInput.value, styleSelect.value));
+    maiaLevelSelect.addEventListener("change", () => {
+      AISettings.saveMaiaLevel(maiaLevelSelect.value);
+      const cfg = MAIA_LEVELS[AISettings.maiaLevel];
+      setCoach(`Maia level set to ${cfg.label} (${cfg.modelFile}).`, `Maia ${cfg.rating}`, "sky", false);
+      MaiaEngine.getSession(AISettings.maiaLevel).catch((err) => {
+        MaiaEngine.lastError = err && err.message ? err.message : String(err);
+        MaiaEngine.setStatus("fallback", "Maia Fallback", "amber");
+      });
+    });
+
+    if (maiaFileInput) {
+      maiaFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const levelKey = AISettings.maiaLevel || "skilled";
+        const cfg = MAIA_LEVELS[levelKey];
+        try {
+          await MaiaEngine.loadFromFile(file, levelKey);
+          setCoach(`Loaded ${file.name} into Maia ${cfg.label} (${cfg.rating}). Ready!`, `Maia ${cfg.rating}`, "emerald", false);
+        } catch (err) {
+          MaiaEngine.lastError = err && err.message ? err.message : String(err);
+          MaiaEngine.setStatus("fallback", "Maia Fallback", "amber");
+          setCoach(`Could not load ${file.name}: ${MaiaEngine.lastError}`, "Maia Error", "rose", false);
+        }
+      });
+    }
+
+    const saveTts = () => AISettings.saveTtsPrefs(ttsEngineSelect.value, ttsVoiceSelect.value, groqTtsKeyInput.value);
+    ttsEngineSelect.addEventListener("change", saveTts);
+    ttsVoiceSelect.addEventListener("change", saveTts);
+    groqTtsKeyInput.addEventListener("change", saveTts);
+
+    AISettings.updateUI();
+
+    // Game & Toolbar event listeners
+    document.getElementById("playWhiteBtn").addEventListener("click", () => startNewGame(START_FEN, "w"));
+    document.getElementById("playBlackBtn").addEventListener("click", () => startNewGame(START_FEN, "b"));
+    document.getElementById("resetBtn").addEventListener("click", () => startNewGame(START_FEN, state.playerColor));
+
+    document.getElementById("soundBtn").addEventListener("click", () => {
+      SoundFX.enabled = !SoundFX.enabled;
+      const btn = document.getElementById("soundBtn");
+      btn.textContent = SoundFX.enabled ? "Sound: On" : "Sound: Off";
+      btn.className = SoundFX.enabled
+        ? "px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 border border-slate-600 text-emerald-300 hover:bg-slate-700 transition"
+        : "px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 border border-slate-600 text-slate-400 hover:bg-slate-700 transition";
+    });
+
+    document.getElementById("voiceBtn").addEventListener("click", () => {
+      VoiceCoach.enabled = !VoiceCoach.enabled;
+      if (!VoiceCoach.enabled) VoiceCoach.stop();
+      else VoiceCoach.speak("Voice coaching enabled.");
+      const btn = document.getElementById("voiceBtn");
+      btn.textContent = VoiceCoach.enabled ? "Voice: On" : "Voice: Off";
+      btn.className = VoiceCoach.enabled
+        ? "px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 border border-slate-600 text-sky-300 hover:bg-slate-700 transition"
+        : "px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 border border-slate-600 text-slate-400 hover:bg-slate-700 transition";
+    });
+
+    document.getElementById("testVoiceBtn").addEventListener("click", () => {
+      VoiceCoach.unlocked = true;
+      VoiceCoach.speak("Hello! Is it clear? I made a brilliant move.", true);
+    });
+
+    document.getElementById("timeControlSelect").addEventListener("change", (e) => {
+      state.timeControl = parseInt(e.target.value, 10) || 0;
+      startNewGame(START_FEN, state.playerColor);
+    });
+
+    document.getElementById("hintBtn").addEventListener("click", () => {
+      if (state.gameOver || state.turn !== state.playerColor) return;
+      const best = findBestMove(state.board, state.turn, state.castling, state.enPassant);
+      if (!best) return;
+      state.arrowMove = best.move;
+      setCoach(`Hint: consider ${best.san} (shown with the blue arrow).`, "Hint", "sky");
+      render();
+    });
+
+    document.getElementById("reviewBtn").addEventListener("click", () => {
+      if (!state.history.length) {
+        setCoach("Play a few moves first, then click Review Game for a coaching summary.", "Review", "sky");
+        return;
+      }
+      const warns = state.coachNotes.filter(n => n.severity === "warn");
+      const goods = state.coachNotes.filter(n => n.severity === "good");
+      const summaryParts = [`${goods.length} solid move${goods.length === 1 ? "" : "s"}, ${warns.length} missed opportunit${warns.length === 1 ? "y" : "ies"}.`];
+      if (warns.length) {
+        summaryParts.push(warns.slice(-2).map(n => `Move ${n.moveNum} (${n.san}): ${n.note}`).join(" "));
+      }
+      setCoach(`Review: ${summaryParts.join(" ")}`, warns.length ? `${warns.length} Key Moment${warns.length === 1 ? "" : "s"}` : "Clean Game", warns.length ? "amber" : "emerald");
+    });
+
+    document.getElementById("undoBtn").addEventListener("click", () => {
+      if (!state.history.length) return;
+      if (state.pendingAiTimer) {
+        clearTimeout(state.pendingAiTimer);
+        state.pendingAiTimer = null;
+      }
+      VoiceCoach.stop();
+      state.aiBusy = false;
+      const steps = state.history.length >= 2 && state.turn === state.playerColor ? 2 : 1;
+      for (let i = 0; i < steps; i++) {
+        const last = state.history.pop();
+        if (state.chess) {
+          state.chess.undo();
+        } else if (last) {
+          state.board = last.snap.board;
+          state.castling = last.snap.castling;
+          state.enPassant = last.snap.enPassant;
+          state.turn = last.snap.turn;
+        }
+      }
+      if (state.chess) syncStateFromChess();
+      state.lastMove = state.history.length ? state.history[state.history.length - 1].move : null;
+      state.coachNotes = state.coachNotes.filter(n => n.moveNum <= state.history.length);
+      state.llmComments = state.llmComments.filter(c => c.moveNum <= state.history.length);
+      state.selected = null;
+      state.legalMoves = [];
+      state.arrowMove = null;
+      state.gameOver = false;
+      state.flaggedColor = null;
+      setCoach("Move undone. Try a different line!", "Undo", "sky");
+      startTimer();
+      render();
+    });
+
+    // Boot immediately on load
+    startNewGame(START_FEN, "w");
+  </script>
+</body>
+
+</html>

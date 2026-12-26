@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chess Coach Studio v2.4.4</title>
+  <title>Chess Coach Studio v2.5.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <style>
@@ -201,7 +201,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Chess Coach Studio</h1>
             <span id="versionBadge"
-              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300">v2.4.4</span>
+              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300">v2.5.0</span>
           </div>
           <p id="statusLine" class="text-xs sm:text-sm text-slate-300">Your turn (White) • Tap or drag a piece to move
           </p>
@@ -435,7 +435,7 @@
 
   <script>
     // App Version
-    const APP_VERSION = "v2.4.4";
+    const APP_VERSION = "v2.5.0";
 
     // Core chess constants
     const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -1300,6 +1300,7 @@
       arrowMove: null,
       history: [],
       coachNotes: [],
+      keyMoments: [],
       llmComments: [],
       gameOver: false,
       flaggedColor: null,
@@ -1859,22 +1860,29 @@
         if (!state.chess.game_over()) return false;
         state.gameOver = true;
         stopTimer();
+        let resultText = "Game over — draw.";
+        let badge = "Draw";
+        let badgeColor = "amber";
         if (state.chess.in_checkmate()) {
           const winner = state.chess.turn() === "w" ? "Black" : "White";
-          setCoach(`Checkmate! ${winner} wins. Click Review Game to see your key moments.`, "Checkmate", "rose");
+          resultText = `Checkmate! ${winner} wins.`;
+          badge = "Checkmate";
+          badgeColor = "rose";
         } else if (state.chess.in_stalemate()) {
-          setCoach("Stalemate! Draw by no legal moves.", "Draw", "amber");
+          resultText = "Stalemate! Draw by no legal moves.";
         } else if (state.chess.insufficient_material()) {
-          setCoach("Draw by insufficient material! Neither side can force checkmate.", "Draw", "amber");
+          resultText = "Draw by insufficient material!";
         } else if (state.chess.in_threefold_repetition()) {
-          setCoach("Draw by threefold repetition!", "Draw", "amber");
+          resultText = "Draw by threefold repetition!";
         } else if (state.chess.in_draw()) {
-          setCoach("Draw by the 50-move rule!", "Draw", "amber");
-        } else {
-          setCoach("Game over — draw.", "Draw", "amber");
+          resultText = "Draw by the 50-move rule!";
         }
+        setCoach(resultText, badge, badgeColor, !AISettings.apiKey);
         SoundFX.gameOver();
         render();
+        if (AISettings.apiKey && state.history.length > 0) {
+          runGameReview(resultText);
+        }
         return true;
       }
 
@@ -1882,23 +1890,34 @@
       if (isInsufficientMaterial(state.board)) {
         state.gameOver = true;
         stopTimer();
-        setCoach("Draw by insufficient material! Neither side can force checkmate.", "Draw", "amber");
+        const resultText = "Draw by insufficient material!";
+        setCoach(resultText, "Draw", "amber", !AISettings.apiKey);
         SoundFX.gameOver();
         render();
+        if (AISettings.apiKey && state.history.length > 0) {
+          runGameReview(resultText);
+        }
         return true;
       }
       const moves = getLegalMoves(state.board, state.turn, state.castling, state.enPassant);
       if (moves.length > 0) return false;
       state.gameOver = true;
       stopTimer();
+      let resultText = "Stalemate! Draw by no legal moves.";
+      let badge = "Draw";
+      let badgeColor = "amber";
       if (isInCheck(state.board, state.turn)) {
         const winner = state.turn === "w" ? "Black" : "White";
-        setCoach(`Checkmate! ${winner} wins. Click Review Game to see your key moments.`, "Checkmate", "rose");
-      } else {
-        setCoach("Stalemate! Draw by no legal moves.", "Draw", "amber");
+        resultText = `Checkmate! ${winner} wins.`;
+        badge = "Checkmate";
+        badgeColor = "rose";
       }
+      setCoach(resultText, badge, badgeColor, !AISettings.apiKey);
       SoundFX.gameOver();
       render();
+      if (AISettings.apiKey && state.history.length > 0) {
+        runGameReview(resultText);
+      }
       return true;
     }
 
@@ -2366,6 +2385,15 @@
         console.groupEnd();
 
         if (isNotable) {
+          state.keyMoments.push({
+            moveNum: moveCountGuard,
+            userSan,
+            userTag,
+            userDelta: typeof userDelta === "number" ? Math.round(userDelta * 100) : null,
+            coachSan: maiaResult.chosen.san,
+            coachTag: aiTag,
+            coachDelta: typeof aiDelta === "number" ? Math.round(aiDelta * 100) : null
+          });
           // Notable turn: speak coaching (LLM if configured, otherwise Maia local summary)
           finalBadge = `Maia ${maiaResult.rating} (${maiaResult.chosen.san})`;
           if (userTag === "blunder" || userTag === "mistake") {
@@ -2695,6 +2723,7 @@
       state.playerColor = playerColor;
       state.history = [];
       state.coachNotes = [];
+      state.keyMoments = [];
       state.llmComments = [];
       state.clocks = { w: state.timeControl, b: state.timeControl };
       loadFEN(fen);
@@ -2845,18 +2874,104 @@
       render();
     });
 
-    document.getElementById("reviewBtn").addEventListener("click", () => {
+    async function askAICoachForReview(resultText) {
+      const baseUrl = (AISettings.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
+      const url = `${baseUrl}/chat/completions`;
+      const apiKey = AISettings.apiKey;
+      const model = AISettings.model || DEFAULT_MODEL;
+      const style = AISettings.style;
+      const userColorName = state.playerColor === "w" ? "White" : "Black";
+      const coachColorName = state.playerColor === "w" ? "Black" : "White";
+
+      const momentsText = state.keyMoments.length
+        ? state.keyMoments.map(m =>
+          `Move ${m.moveNum}: User (${m.userSan}, ${m.userTag}${m.userDelta !== null ? ` ${m.userDelta >= 0 ? "+" : ""}${m.userDelta}%` : ""}) | Coach (${m.coachSan}, ${m.coachTag})`
+        ).join("\n")
+        : "(no major swings recorded)";
+
+      const systemPrompt =
+        `You are a sharp, encouraging chess coach (${coachColorName}) wrapping up a game against the User (${userColorName}) in a "${style}" style. ` +
+        `Deliver a concise, natural spoken post-game review (1 to 2 punchy sentences) highlighting the biggest turning point or takeaway so the user improves. ` +
+        `RULES:\n` +
+        `- Speak directly to the User in first person ("I", "you", "your"). Never mention engines, models, or software names.\n` +
+        `- Do NOT use algebraic chess notation, move numbers, or square coordinates (no "Qd3", "4. Qxd4", "e4"). Use plain piece names only.\n` +
+        `- Return ONLY valid JSON: {"review": "..."}.`;
+
+      const userPrompt =
+        `Result: ${resultText || "Game in progress / user requested review"}\n` +
+        `Moves: ${formatMoveHistory()}\n` +
+        `Key moments:\n${momentsText}\n` +
+        `Previous Coach comments:\n${formatPreviousComments()}\n\n` +
+        `Respond with JSON only: {"review":"..."}`;
+
+      const headers = { "Content-Type": "application/json" };
+      if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+      const makeRequest = (includeResponseFormat) => {
+        const body = {
+          model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ],
+          temperature: 0.75
+        };
+        if (includeResponseFormat) body.response_format = { type: "json_object" };
+        return fetch(url, { method: "POST", headers, signal: controller.signal, body: JSON.stringify(body) });
+      };
+
+      try {
+        let res = await makeRequest(true);
+        if (!res.ok && res.status === 400) {
+          const errText = await res.clone().text().catch(() => "");
+          if (/json_validate_failed|failed to validate json|response_format|json_object/i.test(errText)) {
+            res = await makeRequest(false);
+          }
+        }
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const text = data?.choices?.[0]?.message?.content;
+        if (!text) throw new Error("Empty review response");
+        const parsed = extractJsonObject(text);
+        return typeof parsed.review === "string" ? parsed.review.trim() : "";
+      } catch (err) {
+        clearTimeout(timeoutId);
+        throw err;
+      }
+    }
+
+    async function runGameReview(resultText = null) {
       if (!state.history.length) {
         setCoach("Play a few moves first, then click Review Game for a coaching summary.", "Review", "sky");
         return;
       }
+      if (AISettings.apiKey) {
+        setCoach(resultText ? `${resultText} Preparing coach review...` : "Preparing coach review...", "Reviewing...", "purple", false);
+        try {
+          const review = await askAICoachForReview(resultText);
+          if (review) {
+            const fullText = resultText ? `${resultText} ${review}` : review;
+            setCoach(fullText, "Coach Review", "purple", true);
+            return;
+          }
+        } catch (err) {
+          console.warn("LLM review failed, using offline summary:", err);
+        }
+      }
       const warns = state.coachNotes.filter(n => n.severity === "warn");
       const goods = state.coachNotes.filter(n => n.severity === "good");
-      const summaryParts = [`${goods.length} solid move${goods.length === 1 ? "" : "s"}, ${warns.length} missed opportunit${warns.length === 1 ? "y" : "ies"}.`];
-      if (warns.length) {
-        summaryParts.push(warns.slice(-2).map(n => `Move ${n.moveNum} (${n.san}): ${n.note}`).join(" "));
-      }
-      setCoach(`Review: ${summaryParts.join(" ")}`, warns.length ? `${warns.length} Key Moment${warns.length === 1 ? "" : "s"}` : "Clean Game", warns.length ? "amber" : "emerald");
+      const fallbackText = resultText
+        ? `${resultText} ${goods.length} solid moves, ${warns.length} missed opportunities.`
+        : `Review: ${goods.length} solid moves, ${warns.length} missed opportunities.`;
+      setCoach(fallbackText, warns.length ? `${warns.length} Key Moment${warns.length === 1 ? "" : "s"}` : "Clean Game", warns.length ? "amber" : "emerald", !resultText);
+    }
+
+    document.getElementById("reviewBtn").addEventListener("click", () => {
+      runGameReview();
     });
 
     document.getElementById("undoBtn").addEventListener("click", () => {
@@ -2882,6 +2997,7 @@
       if (state.chess) syncStateFromChess();
       state.lastMove = state.history.length ? state.history[state.history.length - 1].move : null;
       state.coachNotes = state.coachNotes.filter(n => n.moveNum <= state.history.length);
+      state.keyMoments = state.keyMoments.filter(m => m.moveNum <= state.history.length);
       state.llmComments = state.llmComments.filter(c => c.moveNum <= state.history.length);
       state.selected = null;
       state.legalMoves = [];

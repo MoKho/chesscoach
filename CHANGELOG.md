@@ -2,6 +2,11 @@
 
 All notable changes to **Chess Coach Studio** are documented in this file.
 
+## v2.5.0 — 2026-12-26
+- Added `askAICoachForReview()` and `runGameReview()` for natural, plain-language post-game coaching using Maia's key moments and previous comments (no chess notation).
+- Game-over states (checkmate, stalemate, draws) now automatically trigger and speak the Coach's review without requiring a button click.
+- Kept offline summary as fallback when no API key is configured or the LLM call fails.
+
 ## v2.4.4 — 2026-12-26
 - Added `[Maia]` console logging in `handlePlayerMove()` showing Maia's before/after WDL, win probabilities, top-3 policy moves, and the assessment summary sent to the LLM.
 

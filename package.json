@@ -1,0 +1,14 @@
+{
+  "name": "chesscoach",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser-based chess sparring and AI coaching powered by Maia ONNX and Cloudflare Workers",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "deploy:dry-run": "wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chess Coach Studio v2.5.0</title>
+  <title>Chess Coach Studio v2.5.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <style>
@@ -70,6 +70,10 @@
 
     .square.in-check {
       background: radial-gradient(circle, rgba(239, 68, 68, 0.9) 0%, rgba(185, 28, 28, 0.55) 65%, transparent 100%) !important;
+    }
+
+    .square.can-uncheck {
+      box-shadow: inset 0 0 0 3px rgba(16, 185, 129, 0.9);
     }
 
     .square.drag-over {
@@ -201,7 +205,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Chess Coach Studio</h1>
             <span id="versionBadge"
-              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300">v2.5.0</span>
+              class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300">v2.5.1</span>
           </div>
           <p id="statusLine" class="text-xs sm:text-sm text-slate-300">Your turn (White) • Tap or drag a piece to move
           </p>
@@ -237,14 +241,14 @@
           </select>
           <select id="timeControlSelect"
             class="text-xs bg-slate-800 border border-slate-600 text-slate-100 rounded-lg px-2 py-1 focus:outline-none focus:border-sky-400">
-            <option value="0">Untimed</option>
+            <option value="0" selected>Untimed</option>
             <option value="180">3 min</option>
-            <option value="300" selected>5 min</option>
+            <option value="300">5 min</option>
             <option value="600">10 min</option>
           </select>
         </div>
         <div id="topClock"
-          class="clock px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200">05:00
+          class="clock px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-sm font-bold text-slate-200">Untimed
         </div>
       </div>
 
@@ -435,7 +439,7 @@
 
   <script>
     // App Version
-    const APP_VERSION = "v2.5.0";
+    const APP_VERSION = "v2.5.1";
 
     // Core chess constants
     const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -1304,7 +1308,7 @@
       llmComments: [],
       gameOver: false,
       flaggedColor: null,
-      timeControl: 300,
+      timeControl: 0,
       clocks: { w: 300, b: 300 },
       timerId: null,
       dragFrom: null,
@@ -1988,10 +1992,22 @@
       const userColorName = aiColor === "w" ? "Black" : "White";
       const coachColorName = aiColor === "w" ? "White" : "Black";
 
+      const PIECE_NAMES = { P: "pawn", N: "knight", B: "bishop", R: "rook", Q: "queen", K: "king" };
+      const chosenMoveObj = maiaResult.chosen.move;
+      let captureNote = "";
+      if (chosenMoveObj) {
+        const capturedPiece = state.board[chosenMoveObj.to[0]]?.[chosenMoveObj.to[1]];
+        if (capturedPiece) {
+          captureNote = `, captures ${userColorName}'s ${PIECE_NAMES[capturedPiece[1]] || "piece"}`;
+        } else if (chosenMoveObj.isEnPassant) {
+          captureNote = `, captures ${userColorName}'s pawn`;
+        }
+      }
+
       const isTaunt = commentMode === "taunt";
       const systemPrompt = isTaunt
         ? `You are a witty, terse chess coach playing as ${coachColorName} against the User playing as ${userColorName} ("${style}" style). ` +
-          `Deliver maximum personality in minimum words: write a single, punchy spoken line reacting to the latest user's moves (${userSan} and your own previous moves ${maiaResult.chosen.san}). ` +
+          `Deliver maximum personality in minimum words: write a single, punchy spoken line reacting to the User's move (${userSan}) and your own reply (${maiaResult.chosen.san}) that you just played on the board. ` +
           `RULES:\n` +
           `- Speak directly to the User in first person ("I", "my") as the Coach — never refer to yourself in third person or mention engines, models, or software names.\n` +
           `- Instead of using chess notation, move numbers, or square coordinates (no "4. Qxd4", "Nxd4", "e4", etc.), try to communicate the learning point for the user to become better at chess. Instead of being a narrator, be a coach.\n` +
@@ -2020,7 +2036,7 @@
         `Current FEN: ${fen}\n` +
         `Move history: ${historyStr}\n` +
         `User's move (${userColorName}): ${userSan} — assessment: ${userAssessment.tag} (${userDeltaText}), stronger alternative for player: ${userAssessment.bestSan || "none"}\n` +
-        `Coach's move (${coachColorName}): ${maiaResult.chosen.san} (${Math.round(maiaResult.chosen.prob * 100)}%) — assessment: ${maiaAssessment.tag} (${maiaDeltaText})\n` +
+        `Coach's reply (${coachColorName}, just played): ${maiaResult.chosen.san} (${Math.round(maiaResult.chosen.prob * 100)}%${captureNote}) — assessment: ${maiaAssessment.tag} (${maiaDeltaText})\n` +
         `Coach's top alternative candidate replies considered: ${altSummary}\n` +
         `${wdlText}\n` +
         `Previous Coach comments in this game:\n${prevComments}\n\n` +
@@ -2365,26 +2381,8 @@
         const maiaAssessment = { tag: aiTag, delta: aiDelta };
         const isNotable = userTag !== "routine" || aiTag !== "routine";
 
-        console.groupCollapsed(`[Maia ${maiaResult.rating}] ${userSan} (${userTag}) -> ${maiaResult.chosen.san} (${aiTag})`);
-        console.log("Before user move:", {
-          top3: maiaBeforeUser.top.map(m => `${m.san} (${Math.round(m.prob * 100)}%)`),
-          wdl: maiaBeforeUser.wdl,
-          winProb: maiaBeforeUser.winProb
-        });
-        console.log("After user move (Coach turn):", {
-          chosen: `${maiaResult.chosen.san} (${Math.round(maiaResult.chosen.prob * 100)}%)`,
-          top3: maiaResult.top.map(m => `${m.san} (${Math.round(m.prob * 100)}%)`),
-          wdl: maiaResult.wdl,
-          winProb: maiaResult.winProb
-        });
-        console.log("After Coach move:", maiaAfterAI ? {
-          wdl: maiaAfterAI.wdl,
-          winProb: maiaAfterAI.winProb
-        } : null);
-        console.log("Summary fed to LLM:", { userAssessment, maiaAssessment, isNotable });
-        console.groupEnd();
-
         if (isNotable) {
+          console.log(`[Maia ${maiaResult.rating}] Notable turn:`, { userSan, userAssessment, coachSan: maiaResult.chosen.san, maiaAssessment });
           state.keyMoments.push({
             moveNum: moveCountGuard,
             userSan,
@@ -2595,6 +2593,9 @@
       boardEl.innerHTML = "";
       const flip = state.playerColor === "b";
       const checkedKing = isInCheck(state.board, state.turn) ? findKing(state.board, state.turn) : null;
+      const uncheckSquares = (checkedKing && state.turn === state.playerColor && !state.gameOver)
+        ? new Set(getLegalMoves(state.board, state.playerColor, state.castling, state.enPassant).map(m => `${m.from[0]},${m.from[1]}`))
+        : null;
 
       for (let i = 0; i < 8; i++) {
         for (let j = 0; j < 8; j++) {
@@ -2610,6 +2611,9 @@
           }
           if (checkedKing && checkedKing[0] === r && checkedKing[1] === c) {
             sq.classList.add("in-check");
+          }
+          if (uncheckSquares && uncheckSquares.has(`${r},${c}`)) {
+            sq.classList.add("can-uncheck");
           }
           if (state.selected && state.selected[0] === r && state.selected[1] === c) {
             sq.classList.add("selected");
@@ -2745,9 +2749,10 @@
       }
     }
 
-    // Version badge sync
+    // Version badge & title sync
     const versionBadge = document.getElementById("versionBadge");
     if (versionBadge) versionBadge.textContent = APP_VERSION;
+    document.title = `Chess Coach Studio ${APP_VERSION}`;
 
     // AI Coach Settings event listeners
     document.getElementById("aiSettingsToggle").addEventListener("click", () => {

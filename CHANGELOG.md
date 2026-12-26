@@ -2,6 +2,9 @@
 
 All notable changes to **Chess Coach Studio** are documented in this file.
 
+## v2.4.4 — 2026-12-26
+- Added `[Maia]` console logging in `handlePlayerMove()` showing Maia's before/after WDL, win probabilities, top-3 policy moves, and the assessment summary sent to the LLM.
+
 ## v2.4.3 — 2026-12-26
 - Switched `chess.js` CDN script from `0.13.4` (ESM-only `export`) to `0.10.3` (classic global `var Chess`) to fix `Uncaught SyntaxError: Unexpected token 'export'`.
 
